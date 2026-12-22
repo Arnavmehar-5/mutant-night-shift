@@ -67,32 +67,3 @@ export function runCommand(
     });
   });
 }
-
-export async function runCommandWithRetry(
-  argv: string[],
-  options: RunOptions & { maxRetries?: number; retryDelayMs?: number }
-): Promise<RunResult> {
-  const { maxRetries = 3, retryDelayMs = 1000, ...runOptions } = options;
-  
-  let lastResult: RunResult | null = null;
-  
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    lastResult = await runCommand(argv, runOptions);
-    
-    if (lastResult.success) {
-      return lastResult;
-    }
-    
-    // Don't retry on timeout
-    if (lastResult.timedOut) {
-      return lastResult;
-    }
-    
-    // Wait before retry
-    if (attempt < maxRetries) {
-      await new Promise(r => setTimeout(r, retryDelayMs * (attempt + 1)));
-    }
-  }
-  
-  return lastResult!;
-}
