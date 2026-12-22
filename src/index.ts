@@ -1,6 +1,7 @@
 import { loadConfig } from './config.js';
 import { runSupervisor } from './supervisor.js';
 import { generateMorningReport, printMorningReport, saveMorningReport } from './report.js';
+import { runWorker } from './worker.js';
 import { join } from 'path';
 
 async function main(): Promise<void> {
@@ -8,7 +9,7 @@ async function main(): Promise<void> {
   const command = args[0] ?? 'start';
   
   const config = loadConfig();
-  const runsDir = join(process.cwd(), 'runs');
+  const runsDir = config.runsDir;
   
   switch (command) {
     case 'start': {
@@ -33,6 +34,16 @@ async function main(): Promise<void> {
           saveMorningReport(report, runsDir);
         }
       }
+      break;
+    }
+    
+    case 'supervise': {
+      await runSupervisor({ config, runsDir });
+      break;
+    }
+    
+    case 'worker': {
+      await runWorker({ config, runsDir });
       break;
     }
     
@@ -62,7 +73,7 @@ async function main(): Promise<void> {
     
     default:
       console.error(`Unknown command: ${command}`);
-      console.error('Usage: npm start [start|status|report]');
+      console.error('Usage: npm start [start|supervise|worker|status|report]');
       process.exit(1);
   }
 }

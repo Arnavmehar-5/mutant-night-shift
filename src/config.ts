@@ -7,7 +7,7 @@ const __dirname = dirname(__filename);
 
 export interface Config {
   targetRepo: string;
-  targetTestCommand: string;
+  targetTestCommand: string[];
   modelBaseUrl: string;
   modelName: string;
   modelApiKey: string;
@@ -16,6 +16,8 @@ export interface Config {
   tirionTimeoutSeconds: number;
   tirionBin: string;
   worktreeBaseDir: string;
+  runsDir: string;
+  maxCycles: number;
 }
 
 function getEnv(key: string): string | undefined {
@@ -59,14 +61,23 @@ function getOptionalNumber(key: string, defaultValue: number): number {
   return parsed;
 }
 
+function parseTestCommand(value: string): string[] {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value.split(' ').filter(s => s.length > 0);
+  }
+}
+
 export function loadConfig(): Config {
   const homeDir = process.env.HOME || process.env.USERPROFILE || '';
   const defaultTirionBin = join(homeDir, '.local', 'bin', 'tirion');
   const defaultWorktreeBaseDir = join(process.cwd(), 'mutant-night-shift-worktrees');
+  const defaultRunsDir = join(process.cwd(), 'runs');
   
   return {
     targetRepo: getRequiredEnv('TARGET_REPO'),
-    targetTestCommand: getRequiredEnv('TARGET_TEST_COMMAND'),
+    targetTestCommand: parseTestCommand(getRequiredEnv('TARGET_TEST_COMMAND')),
     modelBaseUrl: getRequiredEnv('MODEL_BASE_URL'),
     modelName: getRequiredEnv('MODEL_NAME'),
     modelApiKey: getRequiredEnv('MODEL_API_KEY'),
@@ -74,7 +85,9 @@ export function loadConfig(): Config {
     cycleGapMinutes: getOptionalNumber('CYCLE_GAP_MINUTES', 5),
     tirionTimeoutSeconds: getOptionalNumber('TIRION_TIMEOUT_SECONDS', 300),
     tirionBin: getOptionalEnv('TIRION_BIN', defaultTirionBin),
-    worktreeBaseDir: getOptionalEnv('WORKTREE_BASE_DIR', defaultWorktreeBaseDir)
+    worktreeBaseDir: getOptionalEnv('WORKTREE_BASE_DIR', defaultWorktreeBaseDir),
+    runsDir: getOptionalEnv('RUNS_DIR', defaultRunsDir),
+    maxCycles: getOptionalNumber('MAX_CYCLES', 0)
   };
 }
 
