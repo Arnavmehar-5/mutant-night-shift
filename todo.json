@@ -1,0 +1,26 @@
+{
+  "todos": [
+    {"active_form": "Scaffolding project structure", "content": "Scaffolding project structure", "status": "completed"},
+    {"active_form": "Creating package.json, tsconfig.json, .gitignore, .env.example, LICENSE", "content": "Creating package.json, tsconfig.json, .gitignore, .env.example, LICENSE", "status": "completed"},
+    {"active_form": "Installing dependencies", "content": "Installing dependencies", "status": "completed"},
+    {"active_form": "Implementing config.ts", "content": "Implementing config.ts", "status": "completed"},
+    {"active_form": "Implementing log.ts", "content": "Implementing log.ts", "status": "completed"},
+    {"active_form": "Implementing lock.ts", "content": "Implementing lock.ts", "status": "completed"},
+    {"active_form": "Implementing state.ts", "content": "Implementing state.ts", "status": "completed"},
+    {"active_form": "Implementing git.ts", "content": "Implementing git.ts", "status": "completed"},
+    {"active_form": "Implementing runner.ts", "content": "Implementing runner.ts", "status": "completed"},
+    {"active_form": "Implementing tirion.ts", "content": "Implementing tirion.ts", "status": "completed"},
+    {"active_form": "Implementing workflow.ts", "content": "Implementing workflow.ts", "status": "completed"},
+    {"active_form": "Implementing cycle.ts", "content": "Implementing cycle.ts", "status": "completed"},
+    {"active_form": "Implementing shift.ts", "content": "Implementing shift.ts", "status": "completed"},
+    {"active_form": "Implementing supervisor.ts", "content": "Implementing supervisor.ts", "status": "completed"},
+    {"active_form": "Implementing report.ts", "content": "Implementing report.ts", "status": "completed"},
+    {"active_form": "Implementing status.ts", "content": "Implementing status.ts", "status": "completed"},
+    {"active_form": "Implementing main entry point", "content": "Implementing main entry point", "status": "completed"},
+    {"active_form": "Creating test fixture repo", "content": "Creating test fixture repo", "status": "in_progress"},
+    {"active_form": "Writing unit tests", "content": "Writing unit tests", "status": "pending"},
+    {"active_form": "Creating plug-test script", "content": "Creating plug-test script", "status": "pending"},
+    {"active_form": "Writing README.md", "content": "Writing README.md", "status": "pending"},
+    {"active_form": "Running tests and verifying build", "content": "Running tests and verifying build", "status": "pending"}
+  ]
+}

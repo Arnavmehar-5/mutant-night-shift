@@ -1,0 +1,35 @@
+{
+  "name": "mutant-night-shift",
+  "version": "0.1.0",
+  "description": "Omega agent team for overnight weak-test hunting",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "status": "node dist/status.js",
+    "test": "vitest run",
+    "plug-test": "node dist/scripts/plug-test.js"
+  },
+  "keywords": [
+    "omega",
+    "agents",
+    "testing",
+    "mutation"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@future-agi/omega-core": "^1.9.0",
+    "@future-agi/omega-sdk": "^1.9.0",
+    "@future-agi/omega-memory": "^1.9.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.5.0",
+    "vitest": "^2.0.0"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}
