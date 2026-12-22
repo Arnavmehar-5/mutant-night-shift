@@ -16,7 +16,7 @@ import {
 } from '@future-agi/omega-core';
 import { result, StepResult } from './steps/types.js';
 
-interface CycleDeps {
+export interface CycleDeps {
   config: Config;
   logger: ShiftLogger;
   state: StateManager;
@@ -74,7 +74,7 @@ function newInput(deps: CycleDeps, cycleId: number): CycleInput | null {
   const source = readFileSync(join(config.targetRepo, file), 'utf-8');
   const worktreePath = join(config.worktreeBaseDir, shiftId, `cycle-${cycleId}`);
   const branchName = `cycle-${shiftId}-${cycleId}`;
-  const tried = state.hasBugBeenTried(file, '') ? 'tried before' : 'nothing yet';
+  const tried = state.triedFor(file) || 'nothing yet';
   return {
     cycleId,
     shiftId,
@@ -86,71 +86,66 @@ function newInput(deps: CycleDeps, cycleId: number): CycleInput | null {
     branchName,
     file,
     source,
-    tried: [tried],
+    tried,
   };
 }
 
-function cycleInputToJson(input: CycleInput): JsonObject {
-  return {
-    cycleId: input.cycleId,
-    shiftId: input.shiftId,
-    targetRepo: input.targetRepo,
-    targetTestCommand: input.targetTestCommand,
-    tirionBin: input.tirionBin,
-    tirionTimeoutSeconds: input.tirionTimeoutSeconds,
-    worktreePath: input.worktreePath,
-    branchName: input.branchName,
-    file: input.file,
-    source: input.source,
-    tried: input.tried,
-  };
-}
-
-export async function runCycle(deps: CycleDeps, cycleId: number): Promise<StepResult> {
-  const { config, logger, state, shiftId } = deps;
-  const ckptPath = checkpointPath(config, shiftId);
-
-  const { runner, workflow } = await createWorkflow(config, (checkpoint: AgentWorkflowCheckpoint) => {
-    const seenSteps = new Set<string>();
-    saveCheckpoint(ckptPath, checkpoint, logger, cycleId, seenSteps);
-  }, state, config.runsDir);
-
-  const saved = readCheckpoint(ckptPath, cycleId);
-  let output: AgentWorkflowRunOutput;
-
+function prepare(deps: CycleDeps, cycleId: number, saved: AgentWorkflowCheckpoint | null): JsonObject | null {
   if (saved) {
-    const step = saved.nextNodeIds[0];
-    logger.resume(cycleId, step, `RESUMED cycle ${cycleId} from step ${step}`);
-    const input = saved.state.input;
-    output = await runner.resume(workflow, { input }, { checkpoint: saved });
-  } else {
-    const input = newInput(deps, cycleId);
-    if (!input) {
-      return result('error', 'No source file available for this cycle');
-    }
-    output = await runner.run(workflow, { input: cycleInputToJson(input) });
+    return saved.state.input as JsonObject;
   }
+  const input = newInput(deps, cycleId);
+  if (!input) {
+    return null;
+  }
+  return { ...input } as JsonObject;
+}
 
-  let r: StepResult;
+async function execute(
+  deps: CycleDeps,
+  cycleId: number,
+  saved: AgentWorkflowCheckpoint | null,
+  input: JsonObject,
+  runner: AgentWorkflowRunner,
+  workflow: AgentWorkflow,
+  ckptPath: string,
+  seenSteps: Set<string>
+): Promise<StepResult> {
+  const { config, logger } = deps;
   try {
+    let output: AgentWorkflowRunOutput;
+    if (saved) {
+      const step = saved.nextNodeIds[0];
+      logger.resume(cycleId, step, `RESUMED cycle ${cycleId} from step ${step}`);
+      output = await runner.resume(workflow, { input }, { checkpoint: saved });
+    } else {
+      output = await runner.run(workflow, { input });
+    }
+
     if (output.status !== 'succeeded') {
       const lastStep = output.steps?.[output.steps.length - 1];
       const msg = `Workflow ${output.status}: ${JSON.stringify(lastStep).slice(0, 500)}`;
-      r = result('error', redactSecrets(msg, config));
-    } else {
-      let stepResult = output.output;
-      if (typeof stepResult === 'string') {
-        stepResult = JSON.parse(stepResult);
-      }
-      r = stepResult as unknown as StepResult;
-      r.message = redactSecrets(r.message, config);
+      return result('error', redactSecrets(msg, config));
     }
-  } catch (error) {
-    r = result('error', redactSecrets(String(error), config));
-  }
 
-  const file = newInput(deps, cycleId)?.file ?? '';
-  removeWorktree(config.targetRepo, join(config.worktreeBaseDir, shiftId, `cycle-${cycleId}`));
+    let stepResult = output.output;
+    if (typeof stepResult === 'string') {
+      stepResult = JSON.parse(stepResult);
+    }
+    const r = stepResult as unknown as StepResult;
+    r.message = redactSecrets(r.message, config);
+    return r;
+  } catch (error) {
+    return result('error', redactSecrets(String(error), config));
+  }
+}
+
+function finish(deps: CycleDeps, cycleId: number, file: string, r: StepResult): void {
+  const { config, logger, state, shiftId } = deps;
+  const ckptPath = checkpointPath(config, shiftId);
+  const worktreePath = join(config.worktreeBaseDir, shiftId, `cycle-${cycleId}`);
+
+  removeWorktree(config.targetRepo, worktreePath);
   state.recordResult(cycleId, file, r);
   rmSync(ckptPath, { force: true });
 
@@ -159,6 +154,28 @@ export async function runCycle(deps: CycleDeps, cycleId: number): Promise<StepRe
   } else {
     logger.success(cycleId, 'cycle', `${r.outcome}: ${r.message}`);
   }
+}
 
+export async function runCycle(deps: CycleDeps, cycleId: number): Promise<StepResult> {
+  const { config, logger, state, shiftId } = deps;
+  const ckptPath = checkpointPath(config, shiftId);
+
+  const { runner, workflow } = createWorkflow(config, (checkpoint: AgentWorkflowCheckpoint) => {
+    saveCheckpoint(ckptPath, checkpoint, logger, cycleId, seenSteps);
+  });
+
+  const saved = readCheckpoint(ckptPath, cycleId);
+  const seenSteps = new Set<string>(saved?.completedNodeIds ?? []);
+
+  const input = prepare(deps, cycleId, saved);
+  if (!input) {
+    const r = result('error', 'No source file found');
+    finish(deps, cycleId, '', r);
+    return r;
+  }
+
+  const file = String(input.file);
+  const r = await execute(deps, cycleId, saved, input, runner, workflow, ckptPath, seenSteps);
+  finish(deps, cycleId, file, r);
   return r;
 }

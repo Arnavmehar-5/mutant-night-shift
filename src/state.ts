@@ -1,5 +1,6 @@
-import { writeFileSync, readFileSync, mkdirSync, existsSync, renameSync, unlinkSync } from 'fs';
+import { writeFileSync, readFileSync, mkdirSync, existsSync, renameSync } from 'fs';
 import { join } from 'path';
+import type { StepResult } from './steps/types.js';
 
 export interface BugRecord {
   id: string;
@@ -8,17 +9,10 @@ export interface BugRecord {
   replacementText: string;
   reason: string;
   attempts: number;
-  status: 'pending' | 'caught' | 'needs-human' | 'test-written' | 'verified' | 'committed' | 'rejected';
+  status: 'pending' | 'caught' | 'needs-human' | 'test-written' | 'verified' | 'committed' | 'rejected' | 'invalid' | 'error' | 'unverified';
   cycleId: number;
   createdAt: string;
   updatedAt: string;
-}
-
-export interface CheckpointData {
-  cycleId: number;
-  step: string;
-  data: Record<string, unknown>;
-  timestamp: string;
 }
 
 export interface ShiftState {
@@ -26,7 +20,7 @@ export interface ShiftState {
   currentCycle: number;
   bugs: BugRecord[];
   endTime: string;
-  checkpoint: CheckpointData | null;
+  finished?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -51,7 +45,6 @@ export class StateManager {
       currentCycle: 0,
       bugs: [],
       endTime: endTime.toISOString(),
-      checkpoint: null,
       createdAt: now.toISOString(),
       updatedAt: now.toISOString()
     };
@@ -66,7 +59,6 @@ export class StateManager {
       mkdirSync(dir, { recursive: true });
     }
     
-    // Atomic write: write to temp file then rename
     const tempPath = this.statePath + '.tmp';
     writeFileSync(tempPath, JSON.stringify(state, null, 2), 'utf-8');
     renameSync(tempPath, this.statePath);
@@ -158,36 +150,44 @@ export class StateManager {
     return state.bugs.filter(b => b.status === status);
   }
   
-  getPendingBugs(): BugRecord[] {
-    const state = this.load();
-    if (!state) return [];
-    return state.bugs.filter(b => b.status === 'pending' && b.attempts < 2);
-  }
-  
-  setCheckpoint(cycleId: number, step: string, data: Record<string, unknown>): void {
-    const state = this.load();
-    if (!state) return;
+  recordResult(cycleId: number, file: string, r: StepResult): void {
+    const status = r.outcome === 'continue' ? 'error' : r.outcome;
+    const originalText = r.bug?.originalText ?? '';
+    const replacementText = r.bug?.replacementText ?? '';
+    const reason = r.bug?.reason ?? r.message;
     
-    state.checkpoint = {
+    this.addBug({
       cycleId,
-      step,
-      data,
-      timestamp: new Date().toISOString()
-    };
-    state.updatedAt = new Date().toISOString();
-    this.save(state);
+      file,
+      attempts: 1,
+      status,
+      originalText,
+      replacementText,
+      reason
+    });
   }
   
-  getCheckpoint(): CheckpointData | null {
+  hasResult(cycleId: number): boolean {
     const state = this.load();
-    return state?.checkpoint ?? null;
+    if (!state) return false;
+    return state.bugs.some(b => b.cycleId === cycleId);
   }
   
-  clearCheckpoint(): void {
+  triedFor(file: string): string {
+    const state = this.load();
+    if (!state) return '';
+    
+    return state.bugs
+      .filter(b => b.file === file && b.originalText !== '')
+      .map(b => `${b.originalText} => ${b.replacementText}`)
+      .join('\n');
+  }
+  
+  markFinished(): void {
     const state = this.load();
     if (!state) return;
     
-    state.checkpoint = null;
+    state.finished = true;
     state.updatedAt = new Date().toISOString();
     this.save(state);
   }
@@ -195,6 +195,7 @@ export class StateManager {
   isShiftEnded(): boolean {
     const state = this.load();
     if (!state) return true;
+    if (state.finished) return true;
     return new Date() > new Date(state.endTime);
   }
   

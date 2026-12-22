@@ -6,11 +6,8 @@ import {
   inputStep,
   outputStep,
   ToolRegistry,
-  ProviderRegistry,
   OmegaRuntime,
-  JsonValue,
   AgentWorkflow,
-  AgentSpec,
   AgentWorkflowCheckpoint
 } from '@future-agi/omega-core';
 import { Config } from './config.js';
@@ -31,35 +28,12 @@ export interface CycleInput {
   branchName: string;
   file: string;
   source: string;
-  tried: string[];
-}
-
-export interface CycleOutput {
-  success: boolean;
-  bug?: {
-    id: string;
-    file: string;
-    originalText: string;
-    replacementText: string;
-    reason: string;
-    attempts: number;
-    status: 'pending' | 'caught' | 'needs-human' | 'test-written' | 'verified' | 'committed' | 'rejected';
-    cycleId: number;
-    createdAt: string;
-    updatedAt: string;
-  };
-  message: string;
-  worktreePath?: string;
-  testFilesChanged?: string[];
-  reviewApprove?: boolean;
-  reviewReason?: string;
+  tried: string;
 }
 
 export function createWorkflow(
   config: Config,
-  logger: any,
-  stateManager: any,
-  runsDir: string
+  onCheckpoint: (checkpoint: AgentWorkflowCheckpoint) => void | Promise<void>
 ): { runner: AgentWorkflowRunner; workflow: AgentWorkflow } {
   const { saboteur, inspector, providers } = createAgents(config);
   
@@ -75,9 +49,7 @@ export function createWorkflow(
     runtime,
     agents: [saboteur, inspector],
     durability: 'sync',
-    onCheckpoint: async (checkpoint: AgentWorkflowCheckpoint) => {
-      // Checkpoint durability handled by cycle.ts
-    }
+    onCheckpoint
   });
   
   const { workflow } = defineWorkflow({
@@ -86,7 +58,7 @@ export function createWorkflow(
     steps: [
       inputStep(),
       agentStep('pick', saboteur, { 
-        input: 'File: {{input.file}}\n{{input.source}}\n{{input.tried}}' 
+        input: 'File: {{input.file}}\n\nSource:\n{{input.source}}\n\nAlready tried, do not repeat:\n{{input.tried}}' 
       }),
       toolStep('plant', 'plant', { 
         arguments: { 
@@ -137,7 +109,8 @@ export function createWorkflow(
           worktreePath: '{{input.worktreePath}}',
           targetRepo: '{{input.targetRepo}}',
           shiftId: '{{input.shiftId}}',
-          cycleId: '{{input.cycleId}}'
+          cycleId: '{{input.cycleId}}',
+          branchName: '{{input.branchName}}'
         } 
       }),
       outputStep('final', { inputFrom: 'nodes.commit.content' })

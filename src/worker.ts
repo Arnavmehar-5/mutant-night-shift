@@ -1,49 +1,69 @@
 import { mkdirSync } from 'fs';
-import { Config, getRunsDir } from './config.js';
-import { ShiftLogger } from './log.js';
+import type { Config } from './config.js';
+import { ShiftLogger, generateShiftId } from './log.js';
+import { latestShiftId } from './report.js';
 import { ShiftLock } from './lock.js';
 import { StateManager } from './state.js';
-import { runCycle, CycleDeps } from './cycle.js';
-import { generateShiftId, latestShiftId } from './log.js';
+import { runCycle, type CycleDeps } from './cycle.js';
 
-export async function runWorker(config: Config): Promise<string> {
-  const runsDir = getRunsDir();
-  mkdirSync(runsDir, { recursive: true });
-
+function chooseShift(runsDir: string): { shiftId: string; continued: boolean } {
   const previous = latestShiftId(runsDir);
-  let shiftId: string;
-  let stateManager: StateManager;
-
   if (previous) {
-    stateManager = new StateManager(runsDir, previous);
+    const stateManager = new StateManager(runsDir, previous);
     const state = stateManager.load();
     if (state && !state.finished) {
-      shiftId = previous;
-    } else {
-      shiftId = generateShiftId();
+      return { shiftId: previous, continued: true };
     }
-  } else {
-    shiftId = generateShiftId();
   }
+  return { shiftId: generateShiftId(), continued: false };
+}
+
+function nextCycle(state: StateManager): number {
+  const current = state.getCurrentCycle();
+  if (current > 0 && !state.hasResult(current)) {
+    return current;
+  }
+  return state.incrementCycle();
+}
+
+function isOver(config: Config, state: StateManager): boolean {
+  const current = state.getCurrentCycle();
+  if (current > 0 && !state.hasResult(current)) {
+    return false;
+  }
+  return state.isShiftEnded() || (config.maxCycles > 0 && current >= config.maxCycles);
+}
+
+async function pause(config: Config, state: StateManager): Promise<void> {
+  const endTime = state.getEndTime();
+  const now = Date.now();
+  const timeLeft = endTime - now;
+  const gapMs = config.cycleGapMinutes * 60000;
+  const waitMs = Math.min(gapMs, timeLeft > 0 ? timeLeft : 0);
+  if (waitMs > 0) {
+    await new Promise(resolve => setTimeout(resolve, waitMs));
+  }
+}
+
+export async function runWorker(config: Config): Promise<string> {
+  const runsDir = config.runsDir;
+  mkdirSync(runsDir, { recursive: true });
+
+  const { shiftId, continued } = chooseShift(runsDir);
 
   const lock = new ShiftLock(runsDir, shiftId);
   if (!lock.acquire()) {
     throw new Error('Another shift is running');
   }
 
-  stateManager = new StateManager(runsDir, shiftId);
+  const stateManager = new StateManager(runsDir, shiftId);
   const logger = new ShiftLogger(runsDir, shiftId);
 
-  let currentCycle = 0;
-  let state = stateManager.load();
-
-  if (state && !state.finished) {
-    currentCycle = state.currentCycle;
+  if (continued) {
     logger.resume(0, 'shift', `Continued shift ${shiftId}`);
   } else {
-    state = stateManager.createInitial(shiftId, config.shiftHours);
-    currentCycle = 0;
-    logger.startStep(0, 'shift', `Started shift ${shiftId}`);
+    stateManager.createInitial(shiftId, config.shiftHours);
+    logger.startStep(0, 'shift', `Started shift ${shiftId} for ${config.shiftHours} hours`);
   }
 
   const heartbeatInterval = setInterval(() => {
@@ -51,22 +71,8 @@ export async function runWorker(config: Config): Promise<string> {
   }, 30000);
 
   try {
-    while (true) {
-      if (stateManager.isShiftEnded()) {
-        break;
-      }
-      if (config.maxCycles > 0 && currentCycle >= config.maxCycles && stateManager.hasResult(currentCycle)) {
-        break;
-      }
-
-      let cycleId: number;
-      if (currentCycle > 0 && !stateManager.hasResult(currentCycle)) {
-        cycleId = currentCycle;
-      } else {
-        cycleId = stateManager.incrementCycle();
-        currentCycle = cycleId;
-      }
-
+    while (!isOver(config, stateManager)) {
+      const cycleId = nextCycle(stateManager);
       logger.startStep(cycleId, 'cycle', `Started cycle ${cycleId}`);
 
       const deps: CycleDeps = {
@@ -78,24 +84,8 @@ export async function runWorker(config: Config): Promise<string> {
 
       await runCycle(deps, cycleId);
 
-      state = stateManager.load();
-      if (!state) break;
-
-      if (stateManager.isShiftEnded()) {
-        break;
-      }
-      if (config.maxCycles > 0 && currentCycle >= config.maxCycles && stateManager.hasResult(currentCycle)) {
-        break;
-      }
-
-      const endTime = new Date(state.endTime).getTime();
-      const now = Date.now();
-      const timeLeft = endTime - now;
-      const gapMs = config.cycleGapMinutes * 60000;
-      const waitMs = Math.min(gapMs, timeLeft > 0 ? timeLeft : 0);
-
-      if (waitMs > 0) {
-        await new Promise(resolve => setTimeout(resolve, waitMs));
+      if (!isOver(config, stateManager)) {
+        await pause(config, stateManager);
       }
     }
 

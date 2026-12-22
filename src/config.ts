@@ -1,9 +1,5 @@
 import { readFileSync, existsSync } from 'fs';
-import { join, dirname } from 'path';
-import { fileURLToPath } from 'url';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+import { join } from 'path';
 
 export interface Config {
   targetRepo: string;
@@ -69,11 +65,14 @@ function parseTestCommand(value: string): string[] {
   }
 }
 
+export function getRunsDir(): string {
+  return getOptionalEnv('RUNS_DIR', join(process.cwd(), 'runs'));
+}
+
 export function loadConfig(): Config {
   const homeDir = process.env.HOME || process.env.USERPROFILE || '';
   const defaultTirionBin = join(homeDir, '.local', 'bin', 'tirion');
   const defaultWorktreeBaseDir = join(process.cwd(), 'mutant-night-shift-worktrees');
-  const defaultRunsDir = join(process.cwd(), 'runs');
   
   return {
     targetRepo: getRequiredEnv('TARGET_REPO'),
@@ -86,7 +85,7 @@ export function loadConfig(): Config {
     tirionTimeoutSeconds: getOptionalNumber('TIRION_TIMEOUT_SECONDS', 300),
     tirionBin: getOptionalEnv('TIRION_BIN', defaultTirionBin),
     worktreeBaseDir: getOptionalEnv('WORKTREE_BASE_DIR', defaultWorktreeBaseDir),
-    runsDir: getOptionalEnv('RUNS_DIR', defaultRunsDir),
+    runsDir: getRunsDir(),
     maxCycles: getOptionalNumber('MAX_CYCLES', 0)
   };
 }
