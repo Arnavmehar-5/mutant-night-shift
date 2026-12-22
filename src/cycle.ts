@@ -15,6 +15,7 @@ export interface CycleContext {
   stateManager: StateManager;
   runsDir: string;
   worktreePath?: string;
+  branchName?: string;
   bug?: BugRecord;
 }
 

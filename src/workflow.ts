@@ -10,36 +10,44 @@ import {
   OmegaRuntime,
   JsonValue,
   AgentWorkflow,
-  AgentSpec
+  AgentSpec,
+  AgentWorkflowCheckpoint
 } from '@future-agi/omega-core';
 import { Config } from './config.js';
-import { ShiftLogger } from './log.js';
-import { StateManager, BugRecord } from './state.js';
 import { registerPlantTool } from './steps/plant.js';
 import { registerWriteTestTool } from './steps/write-test.js';
 import { registerVerifyTool } from './steps/verify.js';
 import { registerCommitTool } from './steps/commit.js';
-import { createAgents, SaboteurOutput, InspectorOutput } from './agents.js';
+import { createAgents } from './agents.js';
 
 export interface CycleInput {
   cycleId: number;
   shiftId: string;
-  config: Config;
-  logger: ShiftLogger;
-  stateManager: StateManager;
-  runsDir: string;
   targetRepo: string;
-  worktreeBaseDir: string;
-  tirionTimeoutSeconds: number;
-  tirionBin: string;
   targetTestCommand: string[];
+  tirionBin: string;
+  tirionTimeoutSeconds: number;
   worktreePath: string;
   branchName: string;
+  file: string;
+  source: string;
+  tried: string[];
 }
 
 export interface CycleOutput {
   success: boolean;
-  bug?: BugRecord;
+  bug?: {
+    id: string;
+    file: string;
+    originalText: string;
+    replacementText: string;
+    reason: string;
+    attempts: number;
+    status: 'pending' | 'caught' | 'needs-human' | 'test-written' | 'verified' | 'committed' | 'rejected';
+    cycleId: number;
+    createdAt: string;
+    updatedAt: string;
+  };
   message: string;
   worktreePath?: string;
   testFilesChanged?: string[];
@@ -47,25 +55,19 @@ export interface CycleOutput {
   reviewReason?: string;
 }
 
-function createTools(config: Config, logger: ShiftLogger, stateManager: StateManager, runsDir: string): ToolRegistry {
-  const tools = new ToolRegistry();
+export function createWorkflow(
+  config: Config,
+  logger: any,
+  stateManager: any,
+  runsDir: string
+): { runner: AgentWorkflowRunner; workflow: AgentWorkflow } {
+  const { saboteur, inspector, providers } = createAgents(config);
   
+  const tools = new ToolRegistry();
   registerPlantTool(tools);
   registerWriteTestTool(tools);
   registerVerifyTool(tools);
   registerCommitTool(tools);
-  
-  return tools;
-}
-
-export async function createWorkflow(
-  config: Config,
-  logger: ShiftLogger,
-  stateManager: StateManager,
-  runsDir: string
-): Promise<{ runner: AgentWorkflowRunner; workflow: AgentWorkflow }> {
-  const { saboteur, inspector, providers } = createAgents(config);
-  const tools = createTools(config, logger, stateManager, runsDir);
   
   const runtime = new OmegaRuntime({ tools, providers });
   
@@ -73,33 +75,37 @@ export async function createWorkflow(
     runtime,
     agents: [saboteur, inspector],
     durability: 'sync',
-    onCheckpoint: async (checkpoint) => {
+    onCheckpoint: async (checkpoint: AgentWorkflowCheckpoint) => {
       // Checkpoint durability handled by cycle.ts
     }
   });
   
   const { workflow } = defineWorkflow({
     id: 'cycle',
-    name: 'Mutant Night Shift Cycle',
+    name: 'Mutant Night Shift cycle',
     steps: [
       inputStep(),
       agentStep('pick', saboteur, { 
-        input: 'Target repository: {{input.targetRepo}}\n\nPick a bug to plant.' 
+        input: 'File: {{input.file}}\n{{input.source}}\n{{input.tried}}' 
       }),
       toolStep('plant', 'plant', { 
         arguments: { 
-          bug: '{{nodes.pick.content}}',
+          proposal: '{{nodes.pick.content}}',
+          file: '{{input.file}}',
+          source: '{{input.source}}',
           worktreePath: '{{input.worktreePath}}',
+          branchName: '{{input.branchName}}',
           targetRepo: '{{input.targetRepo}}',
           targetTestCommand: '{{input.targetTestCommand}}',
-          tirionTimeoutSeconds: '{{input.tirionTimeoutSeconds}}',
-          shiftId: '{{input.shiftId}}',
-          cycleId: '{{input.cycleId}}'
+          tirionTimeoutSeconds: '{{input.tirionTimeoutSeconds}}'
         } 
       }),
       toolStep('write_test', 'write_test', { 
         arguments: { 
-          bug: '{{nodes.pick.content}}',
+          next: '{{nodes.plant.content.next}}',
+          outcome: '{{nodes.plant.content.outcome}}',
+          message: '{{nodes.plant.content.message}}',
+          bug: '{{nodes.plant.content.bug}}',
           worktreePath: '{{input.worktreePath}}',
           tirionBin: '{{input.tirionBin}}',
           tirionTimeoutSeconds: '{{input.tirionTimeoutSeconds}}'
@@ -107,25 +113,31 @@ export async function createWorkflow(
       }),
       toolStep('verify', 'verify', { 
         arguments: { 
-          bug: '{{nodes.pick.content}}',
+          next: '{{nodes.write_test.content.next}}',
+          outcome: '{{nodes.write_test.content.outcome}}',
+          message: '{{nodes.write_test.content.message}}',
+          bug: '{{nodes.write_test.content.bug}}',
+          testFiles: '{{nodes.write_test.content.testFiles}}',
           worktreePath: '{{input.worktreePath}}',
           targetTestCommand: '{{input.targetTestCommand}}',
           tirionTimeoutSeconds: '{{input.tirionTimeoutSeconds}}'
         } 
       }),
       agentStep('review', inspector, { 
-        input: 'Bug: {{nodes.pick.content.reason}}\nBug location: {{nodes.pick.content.file}}\nTest file: {{nodes.write_test.content.testFilesChanged[0]}}\n\nTest content:\n```\n{{nodes.write_test.content.testFilesChanged[0]}}\n```'
+        input: 'Outcome so far: {{nodes.verify.content.message}}\nNew test:\n{{nodes.verify.content.diff}}\nIf there is no test, answer approve false.' 
       }),
       toolStep('commit', 'commit', { 
         arguments: { 
-          bug: '{{nodes.pick.content}}',
+          next: '{{nodes.verify.content.next}}',
+          outcome: '{{nodes.verify.content.outcome}}',
+          message: '{{nodes.verify.content.message}}',
+          bug: '{{nodes.verify.content.bug}}',
+          testFiles: '{{nodes.verify.content.testFiles}}',
+          review: '{{nodes.review.content}}',
           worktreePath: '{{input.worktreePath}}',
           targetRepo: '{{input.targetRepo}}',
-          testFilesChanged: '{{nodes.write_test.content.testFilesChanged}}',
           shiftId: '{{input.shiftId}}',
-          cycleId: '{{input.cycleId}}',
-          reviewApprove: '{{nodes.review.content.approve}}',
-          reviewReason: '{{nodes.review.content.reason}}'
+          cycleId: '{{input.cycleId}}'
         } 
       }),
       outputStep('final', { inputFrom: 'nodes.commit.content' })

@@ -1,127 +1,103 @@
-import { tool, ToolRegistry, JsonValue, ToolExecutionContext } from '@future-agi/omega-core';
+import { tool, type ToolRegistry, type JsonValue } from '@future-agi/omega-core';
+import { type Bug, type StepResult, result, toJson } from './types.js';
 import { runCommand } from '../runner.js';
-import { runGit, getChangedFiles, isTestFile, getNonTestChangedFiles } from '../git.js';
-import { readFileSync, writeFileSync } from 'fs';
-import { join } from 'path';
-
-export interface BugInput {
-  file: string;
-  originalText: string;
-  replacementText: string;
-  reason: string;
-}
+import { runGit } from '../git.js';
 
 export interface WriteTestInput {
-  bug: BugInput;
+  next: boolean;
+  outcome: string;
+  message: string;
+  bug: Bug | null;
   worktreePath: string;
   tirionBin: string;
   tirionTimeoutSeconds: number;
 }
 
-export interface WriteTestOutput {
-  success: boolean;
-  message: string;
-  testFilesChanged: string[];
-  nonTestFilesChanged: string[];
-  next: boolean;
+async function runTirionWriteTest(
+  worktreePath: string,
+  tirionBin: string,
+  tirionTimeoutSeconds: number,
+  bug: Bug
+): Promise<{ success: boolean; stdout: string; stderr: string; code: number | null; timedOut: boolean }> {
+  const prompt = `Tests miss a possible mistake in ${bug.file}; show the correct code, and the exact change (originalText to replacementText) and reason; ask for ONE focused test in the project's existing style that passes on the current code and would fail after that change; the source file is correct and must not be edited; create or edit test files only; read files with cat; run the tests once; do not commit.`;
+
+  const args = [
+    '--prompt', prompt,
+    '--mode', 'build',
+    '--access', 'workspace',
+    '--cd', worktreePath,
+    '--timeout', String(tirionTimeoutSeconds),
+    '--format', 'jsonl',
+    '--no-subagents',
+    '--no-memory-auto-save',
+    '--deny-tool', 'read_slice'
+  ];
+
+  const timeoutMs = (tirionTimeoutSeconds + 15) * 1000;
+  const env = { ...process.env, TIRION_DISABLE_TRACE_UPLOADS: '1' };
+
+  return runCommand([tirionBin, ...args], { cwd: worktreePath, timeoutMs, env });
+}
+
+function getChangedTestFiles(worktreePath: string): string[] {
+  const changed = runGit(['diff', '--name-only'], worktreePath);
+  if (!changed.success) return [];
+  return changed.stdout.trim().split('\n').filter(f => f && (f.endsWith('.test.ts') || f.endsWith('.test.js') || f.endsWith('.spec.ts') || f.endsWith('.spec.js')));
+}
+
+function getChangedNonTestFiles(worktreePath: string): string[] {
+  const changed = runGit(['diff', '--name-only'], worktreePath);
+  if (!changed.success) return [];
+  return changed.stdout.trim().split('\n').filter(f => f && !f.includes('node_modules') && !(f.endsWith('.test.ts') || f.endsWith('.test.js') || f.endsWith('.spec.ts') || f.endsWith('.spec.js')));
+}
+
+export async function runWriteTest(input: WriteTestInput): Promise<StepResult> {
+  if (!input.next || input.bug === null) {
+    return result(input.outcome as StepResult['outcome'], input.message, { bug: input.bug });
+  }
+
+  try {
+    const checkoutResult = runGit(['checkout', '--', '.'], input.worktreePath);
+    if (!checkoutResult.success) {
+      return result('error', `git checkout failed: ${checkoutResult.stderr}`, { bug: input.bug });
+    }
+
+    const tirionResult = await runTirionWriteTest(input.worktreePath, input.tirionBin, input.tirionTimeoutSeconds, input.bug);
+
+    const nonTestChanged = getChangedNonTestFiles(input.worktreePath);
+    if (nonTestChanged.length > 0) {
+      return result('unverified', `Changed non-test files: ${nonTestChanged.join(', ')}`, { bug: input.bug, next: true });
+    }
+
+    const testFiles = getChangedTestFiles(input.worktreePath);
+    if (testFiles.length === 0) {
+      const stderrTail = tirionResult.stderr.slice(-300);
+      return result('unverified', `No test files changed. stderr: ${stderrTail}`, { bug: input.bug, next: true });
+    }
+
+    return result('continue', 'Test written', { next: true, bug: input.bug, testFiles });
+  } catch (error) {
+    return result('error', `write_test failed: ${error instanceof Error ? error.message : String(error)}`, { bug: input.bug });
+  }
 }
 
 export function registerWriteTestTool(tools: ToolRegistry): void {
   tools.register(tool({
     name: 'write_test',
-    description: 'Call Tirion to write a test for the bug',
+    description: 'Write a focused test that catches the bug',
     inputSchema: {
       type: 'object',
       properties: {
-        bug: { type: 'object' },
+        next: { type: 'boolean' },
+        outcome: { type: 'string' },
+        message: { type: 'string' },
+        bug: { type: ['object', 'null'] },
         worktreePath: { type: 'string' },
         tirionBin: { type: 'string' },
-        tirionTimeoutSeconds: { type: 'number' },
-        skip: { type: 'boolean' }
+        tirionTimeoutSeconds: { type: 'number' }
       },
-      required: ['bug', 'worktreePath', 'tirionBin', 'tirionTimeoutSeconds']
+      required: ['next', 'outcome', 'message', 'bug', 'worktreePath', 'tirionBin', 'tirionTimeoutSeconds']
     },
-    execute: async (input: Record<string, JsonValue>, _context: ToolExecutionContext): Promise<JsonValue> => {
-      const bug = input.bug as unknown as BugInput;
-      const worktreePath = input.worktreePath as string;
-      const tirionBin = input.tirionBin as string;
-      const tirionTimeoutSeconds = input.tirionTimeoutSeconds as number;
-      
-      // Check if previous step was skipped
-      if (input.skip === true) {
-        return { success: true, message: 'Skipped', testFilesChanged: [], nonTestFilesChanged: [], next: false };
-      }
-      
-      const filePath = join(worktreePath, bug.file);
-      const buggyContent = readFileSync(filePath, 'utf-8');
-      
-      // Get original content by checking out the file temporarily
-      runGit(['checkout', '--', bug.file], worktreePath);
-      const originalContent = readFileSync(filePath, 'utf-8');
-      
-      // Re-apply bug
-      const newContent = originalContent.replace(bug.originalText, () => bug.replacementText);
-      writeFileSync(filePath, newContent, 'utf-8');
-      
-      const prompt = `You are the Test Writer agent for the Mutant Night Shift project.
-
-A bug has been planted in ${bug.file}:
-${bug.reason}
-
-Original code:
-\`\`\`
-${originalContent}
-\`\`\`
-
-Buggy code:
-\`\`\`
-${buggyContent}
-\`\`\`
-
-Write a test that catches this bug. The test should:
-1. Test the general behavior that the bug broke, not just the exact bug
-2. Be robust to refactoring
-3. Add meaningful coverage for a previously untested path
-
-Create or edit a test file. Use \`cat\` or \`sed\` to read files. Do not use \`read_slice\`.
-
-Return the path of the test file you created or modified.`;
-      
-      const args = [
-        '--prompt', prompt,
-        '--mode', 'build',
-        '--access', 'workspace',
-        '--cd', worktreePath,
-        '--timeout', String(tirionTimeoutSeconds),
-        '--format', 'jsonl',
-        '--no-subagents',
-        '--no-memory-auto-save',
-        '--deny-tool', 'read_slice'
-      ];
-      
-      const result = await runCommand([tirionBin, ...args], {
-        cwd: worktreePath,
-        timeoutMs: tirionTimeoutSeconds * 1000
-      });
-      
-      const nonTestFiles = getNonTestChangedFiles(worktreePath);
-      
-      if (!result.success) {
-        return { success: false, message: `Tirion failed: ${result.stderr}`, nonTestFilesChanged: nonTestFiles, testFilesChanged: [], next: false };
-      }
-      
-      if (nonTestFiles.length > 0) {
-        return { success: false, message: `Tirion modified non-test files: ${nonTestFiles.join(', ')}`, nonTestFilesChanged: nonTestFiles, testFilesChanged: [], next: false };
-      }
-      
-      const changedFiles = getChangedFiles(worktreePath);
-      const testFiles = changedFiles.filter(isTestFile);
-      
-      if (testFiles.length === 0) {
-        return { success: false, message: 'Tirion did not create any test files', nonTestFilesChanged: [], testFilesChanged: [], next: false };
-      }
-      
-      return { success: true, message: 'Test written', testFilesChanged: testFiles, nonTestFilesChanged: [], next: true };
-    }
+    execute: async (input: Record<string, JsonValue>): Promise<JsonValue> => toJson(await runWriteTest(input as unknown as WriteTestInput))
   }));
 }

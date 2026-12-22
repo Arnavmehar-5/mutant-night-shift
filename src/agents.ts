@@ -16,82 +16,30 @@ export interface InspectorOutput {
 
 export function createAgents(config: Config): { saboteur: AgentSpec; inspector: AgentSpec; providers: ProviderRegistry } {
   const provider = new ChatCompletionsCompatibleProvider({
-    id: 'default',
+    id: config.modelName,
     baseUrl: config.modelBaseUrl,
     apiKey: config.modelApiKey,
-    model: config.modelName
+    model: config.modelName,
+    totalTimeoutMs: 600000
   });
-  
+
   const providers = new ProviderRegistry().register(provider);
-  
+
   const saboteur: AgentSpec = {
     id: 'saboteur',
     name: 'Saboteur',
-    instructions: `You are the Saboteur agent for the Mutant Night Shift project.
-
-Your task: Pick ONE function in the target repository and propose ONE small, realistic bug as a JSON object.
-
-The bug must be:
-- A single, minimal change to one function
-- Realistic - something a tired developer might actually write
-- Not a syntax error or type error
-- Not changing the function signature
-- Not deleting the entire function body
-
-Return ONLY a JSON object with these exact fields:
-{
-  "file": "relative/path/to/file.ts",
-  "originalText": "exact original code snippet",
-  "replacementText": "exact replacement code snippet",
-  "reason": "brief explanation of what this bug simulates"
-}
-
-The originalText must appear exactly once in the file. The replacementText must be different from originalText.
-
-Do not include any explanation, markdown, or other text. Only the JSON object.`,
     model: config.modelName,
-    tools: []
+    tools: [],
+    instructions: `You are the Saboteur agent. Your task is to introduce one small realistic mistake in the given file that existing tests might miss. Focus on boundaries, negations, defaults, or missing cases. Do not introduce syntax or type errors. Do not repeat a mistake from the tried list. Answer ONLY as JSON with fields: file, originalText, replacementText, reason. The originalText must be copied exactly from the file and occur exactly once. Do not mention the Inspector agent.`
   };
-  
+
   const inspector: AgentSpec = {
     id: 'inspector',
     name: 'Inspector',
-    instructions: `You are the Inspector agent for the Mutant Night Shift project.
-
-Review this test that was written to catch a bug:
-
-Bug: {{nodes.pick.content.reason}}
-Bug location: {{nodes.pick.content.file}}
-Test file: {{nodes.write_test.content.testFilesChanged[0]}}
-
-Test content:
-\`\`\`
-{{nodes.write_test.content.testFilesChanged[0]}}
-\`\`\`
-
-Decide if this test should be ACCEPTED or REJECTED.
-
-Reject if:
-- Trivial: only tests the exact bug, not the general behavior
-- Duplicate: tests something already well-covered by existing tests
-- Brittle: depends on implementation details, not observable behavior
-- Over-specified: checks exact error messages, internal state, or formatting
-
-Accept if:
-- Tests the general behavior that the bug broke
-- Adds meaningful coverage for a previously untested path
-- Is robust to refactoring
-
-Return ONLY a JSON object:
-{
-  "approve": boolean,
-  "reason": "brief explanation"
-}
-
-No other text.`,
     model: config.modelName,
-    tools: []
+    tools: [],
+    instructions: `You are the Inspector agent. Your task is to review a proposed test and decide whether to approve it. Reject trivial, duplicate, or brittle tests. Answer ONLY as JSON with fields: approve (boolean), reason (string).`
   };
-  
+
   return { saboteur, inspector, providers };
 }

@@ -57,8 +57,8 @@ export function getStagedFiles(repoPath: string): string[] {
 
 export function isTestFile(filePath: string): boolean {
   const testPatterns = [
-    /\.test\.(ts|js|tsx|jsx)$/,
-    /\.spec\.(ts|js|tsx|jsx)$/,
+    /\.test\.(ts|js|tsx|jsx|mts|mjs|cjs)$/,
+    /\.spec\.(ts|js|tsx|jsx|mts|mjs|cjs)$/,
     /^test\//,
     /^tests\//,
     /^__tests__\//,
