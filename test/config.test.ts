@@ -1,25 +1,26 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { loadConfig, redactSecrets } from '../src/config.js';
-import { writeFileSync, unlinkSync, existsSync } from 'fs';
-import { join } from 'path';
+import { mkdtempSync, rmSync } from 'fs';
+import { join, resolve } from 'path';
+import { tmpdir } from 'os';
 
 describe('config', () => {
   const originalEnv = { ...process.env };
-  const testDir = join(process.cwd(), 'test', 'config-test');
-  
+  let tempFolder: string;
+  let cwdSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     process.env = { ...originalEnv };
-    // Clean up any test .env file
-    const envPath = join(testDir, '.env');
-    if (existsSync(envPath)) {
-      unlinkSync(envPath);
-    }
+    tempFolder = mkdtempSync(join(tmpdir(), 'config-test-'));
+    cwdSpy = vi.spyOn(process, 'cwd').mockReturnValue(tempFolder);
   });
-  
+
   afterEach(() => {
+    cwdSpy.mockRestore();
+    rmSync(tempFolder, { recursive: true, force: true });
     process.env = originalEnv;
   });
-  
+
   it('loads config from environment variables', () => {
     process.env.TARGET_REPO = '/test/repo';
     process.env.TARGET_TEST_COMMAND = '["npm","test"]';
@@ -31,9 +32,9 @@ describe('config', () => {
     process.env.TIRION_TIMEOUT_SECONDS = '600';
     process.env.TIRION_BIN = '/custom/tirion';
     process.env.WORKTREE_BASE_DIR = '/custom/worktrees';
-    
+
     const config = loadConfig();
-    
+
     expect(config.targetRepo).toBe('/test/repo');
     expect(config.targetTestCommand).toEqual(['npm', 'test']);
     expect(config.modelBaseUrl).toBe('https://api.example.com');
@@ -45,42 +46,41 @@ describe('config', () => {
     expect(config.tirionBin).toBe('/custom/tirion');
     expect(config.worktreeBaseDir).toBe('/custom/worktrees');
   });
-  
+
   it('uses defaults for optional values', () => {
     process.env.TARGET_REPO = '/test/repo';
     process.env.TARGET_TEST_COMMAND = '["npm","test"]';
     process.env.MODEL_BASE_URL = 'https://api.example.com';
     process.env.MODEL_NAME = 'test-model';
     process.env.MODEL_API_KEY = 'test-key';
-    
+
     const config = loadConfig();
-    
+
     expect(config.shiftHours).toBe(6.5);
     expect(config.cycleGapMinutes).toBe(5);
     expect(config.tirionTimeoutSeconds).toBe(300);
-    expect(config.tirionBin).toContain('.local/bin/tirion');
-    expect(config.worktreeBaseDir).toContain('mutant-night-shift-worktrees');
+    expect(config.tirionBin).toMatch(/\.local\/bin\/tirion$/);
+    expect(resolve(config.worktreeBaseDir)).toContain(resolve('mutant-night-shift-worktrees'));
   });
-  
+
   it('throws on missing required variables', () => {
     process.env.TARGET_REPO = '/test/repo';
-    // Missing TARGET_TEST_COMMAND
-    
+
     expect(() => loadConfig()).toThrow('Missing required environment variable: TARGET_TEST_COMMAND');
   });
-  
+
   it('parses JSON array string for TARGET_TEST_COMMAND', () => {
     process.env.TARGET_REPO = '/test/repo';
     process.env.TARGET_TEST_COMMAND = '["node","--test"]';
     process.env.MODEL_BASE_URL = 'https://api.example.com';
     process.env.MODEL_NAME = 'test-model';
     process.env.MODEL_API_KEY = 'test-key';
-    
+
     const config = loadConfig();
-    
+
     expect(config.targetTestCommand).toEqual(['node', '--test']);
   });
-  
+
   it('redacts secrets from text', () => {
     const config = {
       targetRepo: '/test',
@@ -94,10 +94,10 @@ describe('config', () => {
       tirionBin: '/home/user/.local/bin/tirion',
       worktreeBaseDir: '/tmp/worktrees'
     };
-    
+
     const text = 'Using key secret-key-123 and binary /home/user/.local/bin/tirion';
     const redacted = redactSecrets(text, config);
-    
+
     expect(redacted).toBe('Using key [REDACTED] and binary [TIRION_BIN]');
   });
 });

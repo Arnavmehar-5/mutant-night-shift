@@ -31,3 +31,4 @@ coverage/
 *.temp
 mutant-night-shift-worktrees/
 runs/*/checkpoint.json
+targets/

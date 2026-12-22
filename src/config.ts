@@ -1,5 +1,5 @@
 import { readFileSync, existsSync } from 'fs';
-import { join } from 'path';
+import { join, resolve } from 'path';
 
 export interface Config {
   targetRepo: string;
@@ -14,13 +14,13 @@ export interface Config {
   worktreeBaseDir: string;
   runsDir: string;
   maxCycles: number;
+  sourceDir: string;
 }
 
 function getEnv(key: string): string | undefined {
   const value = process.env[key];
   if (value !== undefined) return value;
-  
-  // Try loading from .env file
+
   const envPath = join(process.cwd(), '.env');
   if (existsSync(envPath)) {
     const content = readFileSync(envPath, 'utf-8');
@@ -65,17 +65,21 @@ function parseTestCommand(value: string): string[] {
   }
 }
 
+function getAbsolutePath(path: string): string {
+  return resolve(path);
+}
+
 export function getRunsDir(): string {
-  return getOptionalEnv('RUNS_DIR', join(process.cwd(), 'runs'));
+  return getAbsolutePath(getOptionalEnv('RUNS_DIR', join(process.cwd(), 'runs')));
 }
 
 export function loadConfig(): Config {
   const homeDir = process.env.HOME || process.env.USERPROFILE || '';
   const defaultTirionBin = join(homeDir, '.local', 'bin', 'tirion');
   const defaultWorktreeBaseDir = join(process.cwd(), 'mutant-night-shift-worktrees');
-  
+
   return {
-    targetRepo: getRequiredEnv('TARGET_REPO'),
+    targetRepo: getAbsolutePath(getRequiredEnv('TARGET_REPO')),
     targetTestCommand: parseTestCommand(getRequiredEnv('TARGET_TEST_COMMAND')),
     modelBaseUrl: getRequiredEnv('MODEL_BASE_URL'),
     modelName: getRequiredEnv('MODEL_NAME'),
@@ -84,19 +88,18 @@ export function loadConfig(): Config {
     cycleGapMinutes: getOptionalNumber('CYCLE_GAP_MINUTES', 5),
     tirionTimeoutSeconds: getOptionalNumber('TIRION_TIMEOUT_SECONDS', 300),
     tirionBin: getOptionalEnv('TIRION_BIN', defaultTirionBin),
-    worktreeBaseDir: getOptionalEnv('WORKTREE_BASE_DIR', defaultWorktreeBaseDir),
+    worktreeBaseDir: getAbsolutePath(getOptionalEnv('WORKTREE_BASE_DIR', defaultWorktreeBaseDir)),
     runsDir: getRunsDir(),
-    maxCycles: getOptionalNumber('MAX_CYCLES', 0)
+    maxCycles: getOptionalNumber('MAX_CYCLES', 0),
+    sourceDir: getOptionalEnv('SOURCE_DIR', '')
   };
 }
 
 export function redactSecrets(text: string, config: Config): string {
   let result = text;
-  // Redact API key
   if (config.modelApiKey) {
     result = result.replaceAll(config.modelApiKey, '[REDACTED]');
   }
-  // Redact tirion binary path
   if (config.tirionBin) {
     result = result.replaceAll(config.tirionBin, '[TIRION_BIN]');
   }

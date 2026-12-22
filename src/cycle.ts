@@ -4,7 +4,7 @@ import { StateManager } from './state.js';
 import { createWorkflow, CycleInput } from './workflow.js';
 import { removeWorktree } from './git.js';
 import { pickSourceFile } from './pick-source.js';
-import { readFileSync, writeFileSync, renameSync, rmSync, existsSync, mkdirSync } from 'fs';
+import { readFileSync, writeFileSync, renameSync, rmSync, existsSync } from 'fs';
 import { join } from 'path';
 import {
   AgentWorkflowRunner,
@@ -12,7 +12,6 @@ import {
   AgentWorkflowCheckpoint,
   AgentWorkflowRunOutput,
   JsonObject,
-  JsonValue,
 } from '@future-agi/omega-core';
 import { result, StepResult } from './steps/types.js';
 
@@ -67,7 +66,7 @@ function saveCheckpoint(
 
 function newInput(deps: CycleDeps, cycleId: number): CycleInput | null {
   const { config, state, shiftId } = deps;
-  const file = pickSourceFile(config.targetRepo, cycleId);
+  const file = pickSourceFile(config.targetRepo, cycleId, config.sourceDir);
   if (!file) {
     return null;
   }

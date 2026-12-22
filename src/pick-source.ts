@@ -23,61 +23,47 @@ const EXCLUDE_PATTERNS = [
   /pnpm-lock\.yaml$/,
 ];
 
-function isSourceFile(filePath: string): boolean {
-  // Must be a source file extension
-  const sourceExtensions = ['.ts', '.js', '.tsx', '.jsx', '.mjs', '.cjs', '.mts', '.cts'];
-  const hasSourceExt = sourceExtensions.some(ext => filePath.endsWith(ext));
-  if (!hasSourceExt) return false;
-  
-  // Must not match exclude patterns
-  return !EXCLUDE_PATTERNS.some(pattern => pattern.test(filePath));
+const SOURCE_EXTENSIONS = ['.ts', '.js', '.tsx', '.jsx', '.mjs', '.cjs', '.mts', '.cts'];
+
+function hasSourceExtension(filePath: string): boolean {
+  return SOURCE_EXTENSIONS.some(ext => filePath.endsWith(ext));
 }
 
-export function pickSourceFile(repoPath: string, cycleId: number): string | null {
-  // Get all tracked files
-  const result = runGit(['ls-files'], repoPath);
-  if (!result.success) {
-    return null;
-  }
-  
-  const allFiles = result.stdout.trim().split('\n').filter(f => f.length > 0);
-  
-  // Filter to source files only
-  const sourceFiles = allFiles.filter(isSourceFile);
-  
-  if (sourceFiles.length === 0) {
-    return null;
-  }
-  
-  // Sort for deterministic rotation
-  sourceFiles.sort();
-  
-  // Rotate by cycleId
-  const index = cycleId % sourceFiles.length;
-  const selectedFile = sourceFiles[index];
-  
-  // Check file size - read and limit to 12000 chars
-  const fullPath = join(repoPath, selectedFile);
-  if (!existsSync(fullPath)) {
-    return null;
-  }
-  
+function matchesExcludePattern(filePath: string): boolean {
+  return EXCLUDE_PATTERNS.some(pattern => pattern.test(filePath));
+}
+
+function isSourceFile(filePath: string): boolean {
+  return hasSourceExtension(filePath) && !matchesExcludePattern(filePath);
+}
+
+function matchesSourceDir(filePath: string, sourceDir: string): boolean {
+  if (!sourceDir) return true;
+  const prefix = sourceDir.replace(/\/+$/, '') + '/';
+  return filePath.startsWith(prefix);
+}
+
+function isValidSize(filePath: string, repoPath: string): boolean {
+  const fullPath = join(repoPath, filePath);
+  if (!existsSync(fullPath)) return false;
   const content = readFileSync(fullPath, 'utf-8');
-  if (content.length > 12000) {
-    // File too large, try next file
-    for (let i = 1; i < sourceFiles.length; i++) {
-      const nextIndex = (index + i) % sourceFiles.length;
-      const nextFile = sourceFiles[nextIndex];
-      const nextPath = join(repoPath, nextFile);
-      if (existsSync(nextPath)) {
-        const nextContent = readFileSync(nextPath, 'utf-8');
-        if (nextContent.length <= 12000) {
-          return nextFile;
-        }
-      }
-    }
-    return null;
-  }
-  
-  return selectedFile;
+  return content.length >= 20 && content.length <= 12000;
+}
+
+export function pickSourceFile(repoPath: string, cycleId: number, sourceDir = ''): string | null {
+  const result = runGit(['ls-files'], repoPath);
+  if (!result.success) return null;
+
+  const allFiles = result.stdout.trim().split('\n').filter(f => f.length > 0);
+
+  const filteredFiles = allFiles
+    .filter(isSourceFile)
+    .filter(f => matchesSourceDir(f, sourceDir))
+    .filter(f => isValidSize(f, repoPath))
+    .sort();
+
+  if (filteredFiles.length === 0) return null;
+
+  const index = (cycleId - 1) % filteredFiles.length;
+  return filteredFiles[index];
 }
