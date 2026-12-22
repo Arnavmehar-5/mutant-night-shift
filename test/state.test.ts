@@ -151,7 +151,7 @@ describe('state', () => {
     
     const stepResult: StepResult = {
       next: false,
-      outcome: 'failed',
+      outcome: 'error',
       message: 'Test failed',
       bug: null,
       testFiles: [],
@@ -160,10 +160,9 @@ describe('state', () => {
     
     stateManager.recordResult(1, 'src/math.ts', stepResult);
     
-    const result = stateManager.getResult(1);
-    expect(result).not.toBeNull();
-    expect(result!.bug).toBeNull();
-    expect(result!.message).toBe('Test failed');
+    const bug = stateManager.load()!.bugs.find(b => b.cycleId === 1);
+    expect(bug).not.toBeNull();
+    expect(bug!.reason).toBe('Test failed');
   });
   
   it('triedFor returns a => b format', () => {

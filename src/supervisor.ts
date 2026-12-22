@@ -1,50 +1,128 @@
 import { mkdirSync, appendFileSync } from 'fs';
 import { join } from 'path';
 import { fileURLToPath } from 'url';
-import { spawn } from 'child_process';
+import { spawn, ChildProcess } from 'child_process';
+
+const WORKER_SCRIPT = fileURLToPath(new URL('./index.js', import.meta.url));
+const MAX_CRASHES = 10;
+const CRASH_RESET_MS = 10 * 60 * 1000;
+const RESTART_DELAY_MS = 5000;
+
+interface ExitInfo {
+  code: number | null;
+  signal: string | null;
+}
+
+interface LogEntry {
+  timestamp: string;
+  event: string;
+  pid?: number;
+  code?: number | null;
+  signal?: string | null;
+  restart?: number;
+}
+
+let stopping = false;
+
+function setupSignalHandlers(): void {
+  process.on('SIGINT', handleSignal);
+  process.on('SIGTERM', handleSignal);
+}
+
+function handleSignal(signal: NodeJS.Signals): void {
+  stopping = true;
+  if (currentChild) {
+    currentChild.kill(signal);
+  }
+}
+
+let currentChild: ChildProcess | null = null;
+
+function spawnWorker(): ChildProcess {
+  const child = spawn(process.execPath, [WORKER_SCRIPT], { stdio: 'inherit' });
+  currentChild = child;
+  return child;
+}
+
+function logWorkerStarted(logPath: string, pid: number): void {
+  const entry: LogEntry = {
+    timestamp: new Date().toISOString(),
+    event: 'worker-started',
+    pid,
+  };
+  appendFileSync(logPath, JSON.stringify(entry) + '\n');
+  console.log(`Worker started with pid ${pid}`);
+}
+
+function waitForExit(child: ChildProcess): Promise<ExitInfo> {
+  return new Promise((resolve) => {
+    child.on('close', (code, signal) => resolve({ code, signal }));
+  });
+}
+
+function logWorkerCrashed(logPath: string, exitInfo: ExitInfo, crashCount: number): void {
+  const entry: LogEntry = {
+    timestamp: new Date().toISOString(),
+    event: 'worker-crashed',
+    code: exitInfo.code,
+    signal: exitInfo.signal,
+    restart: crashCount,
+  };
+  appendFileSync(logPath, JSON.stringify(entry) + '\n');
+  console.log(`Worker crashed: code=${exitInfo.code}, signal=${exitInfo.signal}, restart=${crashCount}`);
+}
+
+function shouldExitOnCleanShutdown(exitInfo: ExitInfo): boolean {
+  return stopping && (exitInfo.signal === 'SIGINT' || exitInfo.signal === 'SIGTERM');
+}
+
+function shouldResetCrashCount(childStartTime: number): boolean {
+  return Date.now() - childStartTime > CRASH_RESET_MS;
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 export async function runSupervisor(runsDir: string): Promise<number> {
   mkdirSync(runsDir, { recursive: true });
   const logPath = join(runsDir, 'supervisor.log');
-  let crashCount = 0;
-  let lastStart = Date.now();
-  let shuttingDown = false;
 
-  process.on('SIGINT', () => { shuttingDown = true; });
-  process.on('SIGTERM', () => { shuttingDown = true; });
+  setupSignalHandlers();
+
+  let crashCount = 0;
 
   while (true) {
-    const child = spawn(process.execPath, [fileURLToPath(new URL('./index.js', import.meta.url))], { stdio: 'inherit' });
-    appendFileSync(logPath, JSON.stringify({ timestamp: new Date().toISOString(), event: 'worker-started', pid: child.pid }) + '\n');
-    console.log(`Worker started with pid ${child.pid}`);
+    const childStartTime = Date.now();
+    const child = spawnWorker();
+    logWorkerStarted(logPath, child.pid!);
 
-    const exitInfo = await new Promise<{ code: number | null; signal: string | null }>((resolve) => {
-      child.on('close', (code, signal) => resolve({ code, signal }));
-    });
+    const exitInfo = await waitForExit(child);
+    currentChild = null;
 
     if (exitInfo.code === 0) {
       return 0;
     }
 
-    if (shuttingDown && (exitInfo.signal === 'SIGINT' || exitInfo.signal === 'SIGTERM')) {
+    if (shouldExitOnCleanShutdown(exitInfo)) {
       return 1;
     }
 
-    const now = Date.now();
-    if (now - lastStart > 10 * 60 * 1000) {
+    if (shouldResetCrashCount(childStartTime)) {
       crashCount = 0;
     }
-    lastStart = now;
     crashCount++;
 
-    const crashEntry = { timestamp: new Date().toISOString(), event: 'worker-crashed', code: exitInfo.code, signal: exitInfo.signal, restart: crashCount };
-    appendFileSync(logPath, JSON.stringify(crashEntry) + '\n');
-    console.log(`Worker crashed: code=${exitInfo.code}, signal=${exitInfo.signal}, restart=${crashCount}`);
+    logWorkerCrashed(logPath, exitInfo, crashCount);
 
-    if (crashCount >= 10) {
+    if (crashCount >= MAX_CRASHES) {
       return 1;
     }
 
-    await new Promise(r => setTimeout(r, 5000));
+    await delay(RESTART_DELAY_MS);
+
+    if (stopping) {
+      return 1;
+    }
   }
 }

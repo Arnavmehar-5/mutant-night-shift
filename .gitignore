@@ -11,8 +11,7 @@ dist/
 # Logs and runs
 runs/*/lock.json
 runs/*/*.tmp
-runs/*/*.temp
-*.log
+npm-debug.log*
 
 # IDE
 .vscode/
@@ -30,3 +29,5 @@ coverage/
 # Temporary files
 *.tmp
 *.temp
+mutant-night-shift-worktrees/
+runs/*/checkpoint.json

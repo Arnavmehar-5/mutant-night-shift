@@ -1,6 +1,7 @@
 import { loadConfig, getRunsDir } from './config.js';
 import { runSupervisor } from './supervisor.js';
 import { runWorker } from './worker.js';
+import { runPlugTest } from './plug-test.js';
 import { generateMorningReport, formatMorningReport, saveMorningReport, latestShiftId } from './report.js';
 import { getStatus, printStatus } from './status.js';
 
@@ -51,9 +52,13 @@ async function main(): Promise<void> {
       showReport(process.argv[3]);
       break;
     }
+    case 'plug-test': {
+      process.exitCode = await runPlugTest(getRunsDir(), loadConfig().targetRepo);
+      break;
+    }
     default: {
       console.error(`Unknown command: ${command}`);
-      console.error('Usage: npm start [worker|supervise|status|report]');
+      console.error('Usage: npm start [worker|supervise|status|report|plug-test]');
       process.exitCode = 1;
     }
   }

@@ -6,10 +6,12 @@
   "main": "dist/index.js",
   "scripts": {
     "build": "tsc",
-    "start": "node dist/index.js",
-    "status": "node dist/status.js",
+    "start": "node dist/index.js supervise",
+    "status": "node dist/index.js status",
     "test": "vitest run",
-    "plug-test": "node dist/scripts/plug-test.js"
+    "plug-test": "node dist/index.js plug-test",
+    "worker": "node dist/index.js",
+    "report": "node dist/index.js report"
   },
   "keywords": [
     "omega",
