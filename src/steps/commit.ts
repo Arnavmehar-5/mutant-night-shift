@@ -13,6 +13,7 @@ export interface CommitInput {
   targetRepo: string;
   shiftId: string;
   cycleId: number;
+  branchName: string;
 }
 
 function parseReview(text: string): { approved: boolean; reason: string } {
@@ -27,14 +28,14 @@ function parseReview(text: string): { approved: boolean; reason: string } {
     if (parsed.approve === true) {
       return { approved: true, reason: '' };
     }
-    return { approved: false, reason: parsed.reason ?? 'Unreadable review' };
+    return { approved: false, reason: String(parsed.reason ?? 'No reason given') };
   } catch {
     return { approved: false, reason: 'Unreadable review' };
   }
 }
 
-async function alreadyCommitted(worktreePath: string, trailer: string): Promise<boolean> {
-  const logResult = await runGit(['log', '-n', '50', '--format=%B'], worktreePath);
+function alreadyCommitted(targetRepo: string, branchName: string, trailer: string): boolean {
+  const logResult = runGit(['log', '-n', '50', '--format=%B', branchName, '--'], targetRepo);
   if (!logResult.success) {
     return false;
   }
@@ -60,35 +61,39 @@ async function commitTestFiles(
 }
 
 async function runCommit(input: CommitInput): Promise<StepResult> {
-  if (!input.next || input.bug === null) {
-    await removeWorktree(input.targetRepo, input.worktreePath);
-    return result(input.outcome, input.message, { bug: input.bug });
-  }
-
-  const { approved, reason } = parseReview(input.review);
-  if (!approved) {
-    await removeWorktree(input.targetRepo, input.worktreePath);
-    return result('rejected', `Rejected by the Inspector: ${reason}`, {
-      bug: input.bug,
-      testFiles: input.testFiles,
-    });
-  }
-
-  const trailer = `Mutant-Cycle: ${input.shiftId}/${input.cycleId}`;
-  const isAlreadyCommitted = await alreadyCommitted(input.worktreePath, trailer);
-
-  if (!isAlreadyCommitted) {
-    const subject = `test: cover ${input.bug.file}`;
-    const body = `${input.bug.reason}\n\n${trailer}`;
-    const commitResult = await commitTestFiles(input.worktreePath, input.testFiles, subject, body);
-    if (!commitResult.success) {
-      await removeWorktree(input.targetRepo, input.worktreePath);
-      return result('error', commitResult.stderr, { bug: input.bug, testFiles: input.testFiles });
+  try {
+    if (!input.next || input.bug === null) {
+      removeWorktree(input.targetRepo, input.worktreePath);
+      return result(input.outcome, input.message, { bug: input.bug });
     }
-  }
 
-  await removeWorktree(input.targetRepo, input.worktreePath);
-  return result('committed', input.message, { bug: input.bug, testFiles: input.testFiles });
+    const { approved, reason } = parseReview(input.review);
+    if (!approved) {
+      removeWorktree(input.targetRepo, input.worktreePath);
+      return result('rejected', `Rejected by the Inspector: ${reason}`, {
+        bug: input.bug,
+        testFiles: input.testFiles,
+      });
+    }
+
+    const trailer = `Mutant-Cycle: ${input.shiftId}/${input.cycleId}`;
+    const isAlreadyCommitted = alreadyCommitted(input.targetRepo, input.branchName, trailer);
+
+    if (!isAlreadyCommitted) {
+      const subject = `test: cover ${input.bug.file}`;
+      const body = `${input.bug.reason}\n\n${trailer}`;
+      const commitResult = await commitTestFiles(input.worktreePath, input.testFiles, subject, body);
+      if (!commitResult.success) {
+        removeWorktree(input.targetRepo, input.worktreePath);
+        return result('error', commitResult.stderr, { bug: input.bug, testFiles: input.testFiles });
+      }
+    }
+
+    removeWorktree(input.targetRepo, input.worktreePath);
+    return result('committed', 'Committed on ' + input.branchName, { bug: input.bug, testFiles: input.testFiles });
+  } catch (error) {
+    return result('error', String(error), { bug: input.bug });
+  }
 }
 
 export function registerCommitTool(tools: ToolRegistry): void {
@@ -109,8 +114,9 @@ export function registerCommitTool(tools: ToolRegistry): void {
           targetRepo: { type: 'string' },
           shiftId: { type: 'string' },
           cycleId: { type: 'number' },
+          branchName: { type: 'string' },
         },
-        required: ['next', 'outcome', 'message', 'bug', 'testFiles', 'review', 'worktreePath', 'targetRepo', 'shiftId', 'cycleId'],
+        required: ['next', 'outcome', 'message', 'bug', 'testFiles', 'review', 'worktreePath', 'targetRepo', 'shiftId', 'cycleId', 'branchName'],
       },
       execute: async (input: Record<string, JsonValue>): Promise<JsonValue> =>
         toJson(await runCommit(input as unknown as CommitInput)),

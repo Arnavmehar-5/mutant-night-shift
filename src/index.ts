@@ -1,6 +1,6 @@
 import { loadConfig } from './config.js';
 import { runSupervisor } from './supervisor.js';
-import { generateMorningReport, printMorningReport, saveMorningReport } from './report.js';
+import { generateMorningReport, formatMorningReport, saveMorningReport } from './report.js';
 import { runWorker } from './worker.js';
 import { join } from 'path';
 
@@ -30,7 +30,7 @@ async function main(): Promise<void> {
       if (entries.length > 0) {
         const report = generateMorningReport(runsDir, entries[0]);
         if (report) {
-          printMorningReport(report);
+          console.log(formatMorningReport(report));
           saveMorningReport(report, runsDir);
         }
       }
@@ -63,7 +63,7 @@ async function main(): Promise<void> {
       }
       const report = generateMorningReport(runsDir, shiftId);
       if (report) {
-        printMorningReport(report);
+        console.log(formatMorningReport(report));
       } else {
         console.error(`No report found for shift ${shiftId}`);
         process.exit(1);

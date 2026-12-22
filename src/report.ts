@@ -1,179 +1,201 @@
 import { readFileSync, existsSync, readdirSync, writeFileSync, mkdirSync } from 'fs';
 import { join, dirname } from 'path';
-import { fileURLToPath } from 'url';
-import { ShiftLogger, LogEntry } from './log.js';
+import { ShiftState, BugRecord } from './state.js';
+import { LogEntry } from './log.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+export function readShift(runsDir: string, shiftId: string): { state: ShiftState; entries: LogEntry[] } | null {
+  const statePath = join(runsDir, shiftId, 'state.json');
+  const logPath = join(runsDir, shiftId, 'shift.log');
+  
+  if (!existsSync(statePath) || !existsSync(logPath)) {
+    return null;
+  }
+  
+  let state: ShiftState;
+  try {
+    state = JSON.parse(readFileSync(statePath, 'utf-8')) as ShiftState;
+  } catch {
+    return null;
+  }
+  
+  const logContent = readFileSync(logPath, 'utf-8');
+  const lines = logContent.trim().split('\n').filter(line => line.length > 0);
+  const entries: LogEntry[] = [];
+  
+  for (const line of lines) {
+    try {
+      entries.push(JSON.parse(line) as LogEntry);
+    } catch {
+      // Skip broken lines
+    }
+  }
+  
+  return { state, entries };
+}
 
-interface CycleLogData {
-  bug?: { id: string };
-  [key: string]: unknown;
+export function latestShiftId(runsDir: string): string | null {
+  if (!existsSync(runsDir)) {
+    return null;
+  }
+  
+  const entries = readdirSync(runsDir, { withFileTypes: true })
+    .filter(d => d.isDirectory())
+    .map(d => d.name)
+    .sort()
+    .reverse();
+  
+  return entries[0] ?? null;
+}
+
+export interface CountResult {
+  cycles: number;
+  caught: number;
+  invalid: number;
+  errors: number;
+  unverified: number;
+  rejected: number;
+  committed: number;
+  gapsFound: number;
+  resumes: number;
+}
+
+export function countResults(state: ShiftState, entries: LogEntry[]): CountResult {
+  const finishedStatuses = ['caught', 'invalid', 'error', 'unverified', 'rejected', 'committed'] as const;
+  const bugsByStatus = new Map<string, number>();
+  
+  for (const bug of state.bugs) {
+    bugsByStatus.set(bug.status, (bugsByStatus.get(bug.status) ?? 0) + 1);
+  }
+  
+  const cycles = state.bugs.filter(b => finishedStatuses.includes(b.status as any)).length;
+  const caught = bugsByStatus.get('caught') ?? 0;
+  const invalid = bugsByStatus.get('invalid') ?? 0;
+  const errors = bugsByStatus.get('error') ?? 0;
+  const unverified = bugsByStatus.get('unverified') ?? 0;
+  const rejected = bugsByStatus.get('rejected') ?? 0;
+  const committed = bugsByStatus.get('committed') ?? 0;
+  const gapsFound = unverified + rejected + committed;
+  const resumes = entries.filter(e => e.status === 'resume').length;
+  
+  return { cycles, caught, invalid, errors, unverified, rejected, committed, gapsFound, resumes };
+}
+
+export interface MorningReportBug {
+  id: string;
+  file: string;
+  reason: string;
+  status: string;
+  attempts: number;
+  cycleId: number;
+}
+
+export interface MorningReportResume {
+  cycleId: number;
+  message: string;
+  timestamp: string;
 }
 
 export interface MorningReport {
   shiftId: string;
   generatedAt: string;
-  shiftDurationHours: number;
-  bugsTried: number;
-  bugsCaught: number;
-  gapsFound: number;
-  testsAdded: number;
-  testsRejected: number;
-  crashResumes: number;
-  cyclesCompleted: number;
-  cyclesFailed: number;
-  bugsNeedingHuman: number;
-  details: {
-    bugs: Array<{
-      id: string;
-      file: string;
-      reason: string;
-      status: string;
-      attempts: number;
-      cycleId: number;
-    }>;
-    cycles: Array<{
-      cycleId: number;
-      status: 'completed' | 'failed' | 'skipped';
-      bugId?: string;
-      message: string;
-    }>;
-    resumes: Array<{
-      cycleId: number;
-      step: string;
-      timestamp: string;
-    }>;
-  };
+  hours: number;
+  counts: CountResult;
+  bugs: MorningReportBug[];
+  resumes: MorningReportResume[];
 }
 
 export function generateMorningReport(runsDir: string, shiftId: string): MorningReport | null {
-  const logPath = join(runsDir, shiftId, 'shift.log.jsonl');
-  const statePath = join(runsDir, shiftId, 'state.json');
+  const shift = readShift(runsDir, shiftId);
+  if (!shift) return null;
   
-  if (!existsSync(logPath) || !existsSync(statePath)) {
-    return null;
+  const { state, entries } = shift;
+  const counts = countResults(state, entries);
+  
+  let hours = 0;
+  if (entries.length > 0) {
+    const first = new Date(entries[0].timestamp).getTime();
+    const last = new Date(entries[entries.length - 1].timestamp).getTime();
+    hours = Math.round((last - first) / (1000 * 60 * 60) * 100) / 100;
   }
   
-  // Parse log entries
-  const logContent = readFileSync(logPath, 'utf-8');
-  const logEntries: LogEntry[] = logContent
-    .trim()
-    .split('\n')
-    .filter(line => line.length > 0)
-    .map(line => JSON.parse(line));
+  const bugs: MorningReportBug[] = state.bugs.map(b => ({
+    id: b.id,
+    file: b.file,
+    reason: b.reason,
+    status: b.status,
+    attempts: b.attempts,
+    cycleId: b.cycleId
+  }));
   
-  // Parse state
-  const stateContent = readFileSync(statePath, 'utf-8');
-  const state = JSON.parse(stateContent);
-  
-  // Calculate metrics
-  const bugsTried = state.bugs.length;
-  const bugsCaught = state.bugs.filter((b: any) => b.status === 'caught').length;
-  const gapsFound = state.bugs.filter((b: any) => b.status === 'test-written' || b.status === 'verified' || b.status === 'committed').length;
-  const testsAdded = state.bugs.filter((b: any) => b.status === 'committed').length;
-  const testsRejected = state.bugs.filter((b: any) => b.status === 'discarded').length;
-  const bugsNeedingHuman = state.bugs.filter((b: any) => b.status === 'needs-human').length;
-  
-  const cycleEntries = logEntries.filter(e => e.step === 'cycle');
-  const cyclesCompleted = cycleEntries.filter(e => e.status === 'success').length;
-  const cyclesFailed = cycleEntries.filter(e => e.status === 'failure').length;
-  
-  const resumeEntries = logEntries.filter(e => e.status === 'resume');
-  const crashResumes = resumeEntries.length;
-  
-  const shiftStartEntry = logEntries.find(e => e.step === 'shift' && e.status === 'start');
-  const shiftEndEntry = logEntries.find(e => e.step === 'shift' && e.status === 'success');
-  
-  let shiftDurationHours = 0;
-  if (shiftStartEntry && shiftEndEntry) {
-    shiftDurationHours = (new Date(shiftEndEntry.timestamp).getTime() - new Date(shiftStartEntry.timestamp).getTime()) / (1000 * 60 * 60);
-  }
-  
-  const details = {
-    bugs: state.bugs.map((b: any) => ({
-      id: b.id,
-      file: b.file,
-      reason: b.reason,
-      status: b.status,
-      attempts: b.attempts,
-      cycleId: b.cycleId
-    })),
-    cycles: cycleEntries.map(e => {
-      const data = e.data as CycleLogData | undefined;
-      return {
-        cycleId: e.cycleId,
-        status: (e.status === 'success' ? 'completed' : e.status === 'failure' ? 'failed' : 'skipped') as 'completed' | 'failed' | 'skipped',
-        bugId: data?.bug?.id,
-        message: e.message
-      };
-    }),
-    resumes: resumeEntries.map(e => ({
+  const resumes: MorningReportResume[] = entries
+    .filter(e => e.status === 'resume')
+    .map(e => ({
       cycleId: e.cycleId,
-      step: e.step,
+      message: e.message,
       timestamp: e.timestamp
-    }))
-  };
+    }));
   
   return {
     shiftId,
     generatedAt: new Date().toISOString(),
-    shiftDurationHours: Math.round(shiftDurationHours * 100) / 100,
-    bugsTried,
-    bugsCaught,
-    gapsFound,
-    testsAdded,
-    testsRejected,
-    crashResumes,
-    cyclesCompleted,
-    cyclesFailed,
-    bugsNeedingHuman,
-    details
+    hours,
+    counts,
+    bugs,
+    resumes
   };
 }
 
-export function saveMorningReport(report: MorningReport, runsDir: string): void {
-  const reportPath = join(runsDir, report.shiftId, 'morning-report.json');
-  const dir = dirname(reportPath);
+export function formatMorningReport(report: MorningReport): string {
+  const lines: string[] = [];
+  lines.push('MORNING REPORT');
+  lines.push('==============');
+  lines.push(`Shift ID: ${report.shiftId}`);
+  lines.push(`Generated: ${report.generatedAt}`);
+  lines.push(`Duration: ${report.hours.toFixed(2)}h`);
+  lines.push('');
+  lines.push('COUNTS');
+  lines.push('------');
+  lines.push(`Cycles: ${report.counts.cycles}`);
+  lines.push(`Caught: ${report.counts.caught}`);
+  lines.push(`Invalid: ${report.counts.invalid}`);
+  lines.push(`Errors: ${report.counts.errors}`);
+  lines.push(`Unverified: ${report.counts.unverified}`);
+  lines.push(`Rejected: ${report.counts.rejected}`);
+  lines.push(`Committed: ${report.counts.committed}`);
+  lines.push(`Gaps Found: ${report.counts.gapsFound}`);
+  lines.push(`Resumes: ${report.counts.resumes}`);
   
-  if (!existsSync(dir)) {
-    mkdirSync(dir, { recursive: true });
+  if (report.bugs.length > 0) {
+    lines.push('');
+    lines.push('BUGS');
+    lines.push('----');
+    for (const bug of report.bugs) {
+      lines.push(`${bug.id}: ${bug.file} - ${bug.status} (attempts: ${bug.attempts}, cycle: ${bug.cycleId})`);
+      lines.push(`  Reason: ${bug.reason}`);
+    }
   }
   
-  writeFileSync(reportPath, JSON.stringify(report, null, 2), 'utf-8');
+  if (report.resumes.length > 0) {
+    lines.push('');
+    lines.push('RESUMES');
+    lines.push('-------');
+    for (const resume of report.resumes) {
+      lines.push(`Cycle ${resume.cycleId}: ${resume.message} (${resume.timestamp})`);
+    }
+  }
+  
+  return lines.join('\n');
 }
 
-export function printMorningReport(report: MorningReport): void {
-  console.log('\n╔══════════════════════════════════════════════════════════════╗');
-  console.log('║                    MORNING REPORT                            ║');
-  console.log('╠══════════════════════════════════════════════════════════════╣');
-  console.log(`║ Shift ID: ${report.shiftId.padEnd(50)} ║`);
-  console.log(`║ Generated: ${report.generatedAt.padEnd(49)} ║`);
-  console.log(`║ Duration: ${String(report.shiftDurationHours).padEnd(50)} ║`);
-  console.log('╠══════════════════════════════════════════════════════════════╣');
-  console.log(`║ Bugs Tried:        ${String(report.bugsTried).padEnd(41)} ║`);
-  console.log(`║ Bugs Caught:       ${String(report.bugsCaught).padEnd(41)} ║`);
-  console.log(`║ Gaps Found:        ${String(report.gapsFound).padEnd(41)} ║`);
-  console.log(`║ Tests Added:       ${String(report.testsAdded).padEnd(41)} ║`);
-  console.log(`║ Tests Rejected:    ${String(report.testsRejected).padEnd(41)} ║`);
-  console.log(`║ Bugs Needing Human:${String(report.bugsNeedingHuman).padEnd(41)} ║`);
-  console.log(`║ Crash Resumes:     ${String(report.crashResumes).padEnd(41)} ║`);
-  console.log(`║ Cycles Completed:  ${String(report.cyclesCompleted).padEnd(41)} ║`);
-  console.log(`║ Cycles Failed:     ${String(report.cyclesFailed).padEnd(41)} ║`);
-  console.log('╚══════════════════════════════════════════════════════════════╝');
-  
-  if (report.details.resumes.length > 0) {
-    console.log('\nCrash Resumes:');
-    for (const resume of report.details.resumes) {
-      console.log(`  Cycle ${resume.cycleId}: resumed at ${resume.step} (${resume.timestamp})`);
-    }
+export function saveMorningReport(report: MorningReport, runsDir: string): void {
+  const shiftDir = join(runsDir, report.shiftId);
+  if (!existsSync(shiftDir)) {
+    mkdirSync(shiftDir, { recursive: true });
   }
   
-  if (report.details.bugs.length > 0) {
-    console.log('\nBug Details:');
-    for (const bug of report.details.bugs) {
-      console.log(`  ${bug.id}: ${bug.file} - ${bug.status} (attempts: ${bug.attempts})`);
-      console.log(`    Reason: ${bug.reason}`);
-    }
-  }
+  const jsonPath = join(shiftDir, 'morning-report.json');
+  const txtPath = join(shiftDir, 'morning-report.txt');
+  
+  writeFileSync(jsonPath, JSON.stringify(report, null, 2), 'utf-8');
+  writeFileSync(txtPath, formatMorningReport(report), 'utf-8');
 }

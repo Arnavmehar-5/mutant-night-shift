@@ -1,119 +1,76 @@
-import { readFileSync, existsSync, readdirSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
-import { StateManager } from './state.js';
-import { ShiftLogger, LogEntry } from './log.js';
-import { generateMorningReport } from './report.js';
+import { ShiftState, BugRecord } from './state.js';
+import { LogEntry } from './log.js';
+import { readShift, latestShiftId, countResults, CountResult } from './report.js';
 
 export interface StatusInfo {
   shiftId: string;
-  isRunning: boolean;
-  currentCycle: number;
-  shiftEndTime: string | null;
-  timeRemainingHours: number | null;
-  bugsTried: number;
-  bugsCaught: number;
-  gapsFound: number;
-  testsAdded: number;
-  testsRejected: number;
-  crashResumes: number;
+  running: boolean;
+  pid: number | null;
+  cycle: number;
+  endTime: string | null;
+  hoursLeft: number | null;
   lastActivity: string | null;
-  lockHeld: boolean;
-  lockPid: number | null;
+  counts: CountResult;
 }
 
 export function getStatus(runsDir: string, shiftId?: string): StatusInfo | null {
-  // Find the shift to check
-  let targetShiftId = shiftId;
+  const targetShiftId = shiftId ?? latestShiftId(runsDir);
+  if (!targetShiftId) return null;
   
-  if (!targetShiftId) {
-    // Find latest shift
-    if (!existsSync(runsDir)) return null;
-    const entries = readdirSync(runsDir, { withFileTypes: true })
-      .filter(d => d.isDirectory())
-      .map(d => d.name)
-      .sort()
-      .reverse();
-    
-    if (entries.length === 0) return null;
-    targetShiftId = entries[0];
-  }
+  const shift = readShift(runsDir, targetShiftId);
+  if (!shift) return null;
   
-  const stateManager = new StateManager(runsDir, targetShiftId);
-  const state = stateManager.load();
-  
-  if (!state) return null;
+  const { state, entries } = shift;
   
   // Check lock
-  const { ShiftLock } = require('./lock.js');
-  const lock = new ShiftLock(runsDir, targetShiftId);
-  const lockHeld = lock.isHeld();
+  const lockPath = join(runsDir, targetShiftId, 'lock.json');
+  let running = false;
+  let pid: number | null = null;
   
-  let lockPid: number | null = null;
-  if (lockHeld) {
+  if (existsSync(lockPath)) {
     try {
-      const { readFileSync } = require('fs');
-      const lockContent = readFileSync(lock.getLockPath(), 'utf-8');
-      const lockData = JSON.parse(lockContent);
-      lockPid = lockData.pid;
+      const lockData = JSON.parse(readFileSync(lockPath, 'utf-8'));
+      pid = lockData.pid;
+      // Check if process is alive
+      if (pid !== null) {
+        try {
+          process.kill(pid, 0);
+          running = true;
+        } catch {
+          running = false;
+        }
+      }
     } catch {
-      lockPid = null;
+      // Lock file corrupted
     }
   }
   
-  // Get last activity from log
-  const logPath = join(runsDir, targetShiftId, 'shift.log.jsonl');
+  // Last activity from log entries
   let lastActivity: string | null = null;
-  
-  if (existsSync(logPath)) {
-    const logContent = readFileSync(logPath, 'utf-8');
-    const lines = logContent.trim().split('\n').filter(l => l.length > 0);
-    if (lines.length > 0) {
-      const lastEntry = JSON.parse(lines[lines.length - 1]);
-      lastActivity = lastEntry.timestamp;
-    }
+  if (entries.length > 0) {
+    lastActivity = entries[entries.length - 1].timestamp;
   }
   
-  const isRunning = lockHeld && !stateManager.isShiftEnded();
-  const shiftEndTime = state.endTime;
-  let timeRemainingHours: number | null = null;
-  
-  if (shiftEndTime) {
-    const remaining = (new Date(shiftEndTime).getTime() - Date.now()) / (1000 * 60 * 60);
-    timeRemainingHours = remaining > 0 ? Math.round(remaining * 100) / 100 : 0;
+  const endTime = state.endTime;
+  let hoursLeft: number | null = null;
+  if (endTime) {
+    const remaining = (new Date(endTime).getTime() - Date.now()) / (1000 * 60 * 60);
+    hoursLeft = remaining > 0 ? Math.round(remaining * 100) / 100 : 0;
   }
   
-  const bugsTried = state.bugs.length;
-  const bugsCaught = state.bugs.filter((b: any) => b.status === 'caught').length;
-  const gapsFound = state.bugs.filter((b: any) => b.status === 'test-written' || b.status === 'verified' || b.status === 'committed').length;
-  const testsAdded = state.bugs.filter((b: any) => b.status === 'committed').length;
-  const testsRejected = state.bugs.filter((b: any) => b.status === 'discarded').length;
-  
-  const resumeEntries: LogEntry[] = [];
-  if (existsSync(logPath)) {
-    const logContent = readFileSync(logPath, 'utf-8');
-    const logEntries: LogEntry[] = logContent
-      .trim()
-      .split('\n')
-      .filter(line => line.length > 0)
-      .map(line => JSON.parse(line));
-    resumeEntries.push(...logEntries.filter(e => e.status === 'resume'));
-  }
+  const counts = countResults(state, entries);
   
   return {
     shiftId: targetShiftId,
-    isRunning,
-    currentCycle: state.currentCycle,
-    shiftEndTime,
-    timeRemainingHours,
-    bugsTried,
-    bugsCaught,
-    gapsFound,
-    testsAdded,
-    testsRejected,
-    crashResumes: resumeEntries.length,
+    running,
+    pid,
+    cycle: state.currentCycle,
+    endTime,
+    hoursLeft,
     lastActivity,
-    lockHeld,
-    lockPid
+    counts
   };
 }
 
@@ -123,36 +80,28 @@ export function printStatus(status: StatusInfo | null): void {
     return;
   }
   
-  console.log('\n╔══════════════════════════════════════════════════════════════╗');
-  console.log('║                      SHIFT STATUS                            ║');
-  console.log('╠══════════════════════════════════════════════════════════════╣');
-  console.log(`║ Shift ID: ${status.shiftId.padEnd(50)} ║`);
-  console.log(`║ Status: ${(status.isRunning ? 'RUNNING' : 'STOPPED').padEnd(52)} ║`);
-  console.log(`║ Current Cycle: ${String(status.currentCycle).padEnd(45)} ║`);
+  const lines: string[] = [];
+  lines.push('SHIFT STATUS');
+  lines.push('============');
+  lines.push(`Shift ID: ${status.shiftId}`);
+  lines.push(`Running: ${status.running ? 'yes' : 'no'}`);
+  if (status.pid) lines.push(`PID: ${status.pid}`);
+  lines.push(`Cycle: ${status.cycle}`);
+  if (status.endTime) lines.push(`End Time: ${status.endTime}`);
+  if (status.hoursLeft !== null) lines.push(`Hours Left: ${status.hoursLeft.toFixed(2)}`);
+  if (status.lastActivity) lines.push(`Last Activity: ${status.lastActivity}`);
+  lines.push('');
+  lines.push('COUNTS');
+  lines.push('------');
+  lines.push(`Cycles: ${status.counts.cycles}`);
+  lines.push(`Caught: ${status.counts.caught}`);
+  lines.push(`Invalid: ${status.counts.invalid}`);
+  lines.push(`Errors: ${status.counts.errors}`);
+  lines.push(`Unverified: ${status.counts.unverified}`);
+  lines.push(`Rejected: ${status.counts.rejected}`);
+  lines.push(`Committed: ${status.counts.committed}`);
+  lines.push(`Gaps Found: ${status.counts.gapsFound}`);
+  lines.push(`Resumes: ${status.counts.resumes}`);
   
-  if (status.shiftEndTime) {
-    console.log(`║ Shift Ends: ${status.shiftEndTime.padEnd(48)} ║`);
-  }
-  
-  if (status.timeRemainingHours !== null) {
-    console.log(`║ Time Remaining: ${String(status.timeRemainingHours + 'h').padEnd(44)} ║`);
-  }
-  
-  console.log(`║ Lock Held: ${String(status.lockHeld).padEnd(49)} ║`);
-  if (status.lockPid) {
-    console.log(`║ Lock PID: ${String(status.lockPid).padEnd(50)} ║`);
-  }
-  
-  if (status.lastActivity) {
-    console.log(`║ Last Activity: ${status.lastActivity.padEnd(45)} ║`);
-  }
-  
-  console.log('╠══════════════════════════════════════════════════════════════╣');
-  console.log(`║ Bugs Tried:        ${String(status.bugsTried).padEnd(41)} ║`);
-  console.log(`║ Bugs Caught:       ${String(status.bugsCaught).padEnd(41)} ║`);
-  console.log(`║ Gaps Found:        ${String(status.gapsFound).padEnd(41)} ║`);
-  console.log(`║ Tests Added:       ${String(status.testsAdded).padEnd(41)} ║`);
-  console.log(`║ Tests Rejected:    ${String(status.testsRejected).padEnd(41)} ║`);
-  console.log(`║ Crash Resumes:     ${String(status.crashResumes).padEnd(41)} ║`);
-  console.log('╚══════════════════════════════════════════════════════════════╝');
+  console.log(lines.join('\n'));
 }

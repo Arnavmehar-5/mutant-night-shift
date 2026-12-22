@@ -1,6 +1,8 @@
-import { tool, type ToolRegistry, type JsonValue } from '@future-agi/omega-core';
+import { readFileSync, writeFileSync } from 'fs';
+import { join } from 'path';
 import { runGit } from '../git.js';
-import { runTests, applyBug, result, type Bug, type StepResult } from './types.js';
+import { applyBug, result, runTests, toJson, type Bug, type StepResult } from './types.js';
+import { tool, type ToolRegistry, type JsonValue } from '@future-agi/omega-core';
 
 interface VerifyInput {
   next: boolean;
@@ -14,60 +16,46 @@ interface VerifyInput {
 }
 
 async function runVerify(input: VerifyInput): Promise<StepResult> {
+  const keep = { bug: input.bug, testFiles: input.testFiles };
   if (!input.next || input.bug === null) {
-    return result(input.outcome, input.message, { bug: input.bug, testFiles: input.testFiles });
+    return result(input.outcome, input.message, keep);
   }
 
   const bug = input.bug;
 
   try {
-    // Restore original file
     await runGit(['checkout', '--', bug.file], input.worktreePath);
+    const path = join(input.worktreePath, bug.file);
 
-    // Run tests on original - must pass
     const baselineResult = await runTests(input.targetTestCommand, input.worktreePath, input.tirionTimeoutSeconds);
     if (baselineResult !== 'pass') {
-      return result('unverified', 'Baseline tests did not pass', { next: false, bug: input.bug, testFiles: input.testFiles });
+      return result('unverified', 'The new test does not pass on the correct code', keep);
     }
 
-    // Read original source
-    const { readFile } = await import('node:fs/promises');
-    const source = await readFile(bug.file, 'utf8');
-
-    // Apply bug and run tests
-    const buggySource = applyBug(source, bug);
-    await import('node:fs/promises').then(m => m.writeFile(bug.file, buggySource, 'utf8'));
-
-    const testResult = await runTests(input.targetTestCommand, input.worktreePath, input.tirionTimeoutSeconds);
-
-    // ALWAYS restore original
-    await import('node:fs/promises').then(m => m.writeFile(bug.file, source, 'utf8'));
-
-    let outcome: StepResult['outcome'];
-    if (testResult === 'pass') {
-      outcome = 'unverified';
-    } else if (testResult === 'error') {
-      outcome = 'error';
-    } else {
-      outcome = 'caught';
+    const original = readFileSync(path, 'utf8');
+    let withBug: 'pass' | 'fail' | 'error';
+    try {
+      writeFileSync(path, applyBug(original, bug));
+      withBug = await runTests(input.targetTestCommand, input.worktreePath, input.tirionTimeoutSeconds);
+    } finally {
+      writeFileSync(path, original);
     }
 
-    // Build diff from test files
-    const { readFile: readFile2 } = await import('node:fs/promises');
-    const diffParts: string[] = [];
-    for (const testFile of input.testFiles) {
-      try {
-        const content = await readFile2(testFile, 'utf8');
-        diffParts.push(`--- ${testFile}\n${content}`);
-      } catch {
-        // File might not exist yet
-      }
+    if (withBug === 'pass') {
+      return result('unverified', 'The new test misses the bug', keep);
     }
-    const diff = diffParts.join('\n').slice(0, 12000);
+    if (withBug === 'error') {
+      return result('error', 'The tests could not run with the bug', keep);
+    }
 
-    return result('continue', 'Verified', { next: true, bug: input.bug, testFiles: input.testFiles, diff });
-  } catch {
-    return result('error', 'Verification failed', { next: false, bug: input.bug, testFiles: input.testFiles });
+    const diff = input.testFiles
+      .map(f => '--- ' + f + '\n' + readFileSync(join(input.worktreePath, f), 'utf8'))
+      .join('\n')
+      .slice(0, 12000);
+
+    return result('continue', 'The test passes on the correct code and fails with the bug', { ...keep, next: true, diff });
+  } catch (error) {
+    return result('error', String(error), keep);
   }
 }
 
@@ -92,7 +80,6 @@ export function registerVerifyTool(tools: ToolRegistry): void {
     execute: async (input: Record<string, JsonValue>): Promise<JsonValue> => {
       const typedInput = input as unknown as VerifyInput;
       const stepResult = await runVerify(typedInput);
-      const { toJson } = await import('./types.js');
       return toJson(stepResult);
     }
   }));

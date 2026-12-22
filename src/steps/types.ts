@@ -31,7 +31,7 @@ export function result(outcome: Outcome, message: string, extra?: Partial<StepRe
 }
 
 export function applyBug(source: string, bug: Bug): string {
-  return source.replace(bug.originalText, bug.replacementText);
+  return source.replace(bug.originalText, () => bug.replacementText);
 }
 
 export function toJson(r: StepResult): JsonValue {

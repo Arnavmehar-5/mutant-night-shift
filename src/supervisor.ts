@@ -1,70 +1,50 @@
-import { Config } from './config.js';
-import { ShiftLogger, generateShiftId } from './log.js';
-import { ShiftLock } from './lock.js';
-import { StateManager } from './state.js';
-import { runShift } from './shift.js';
+import { mkdirSync, appendFileSync } from 'fs';
 import { join } from 'path';
+import { fileURLToPath } from 'url';
+import { spawn } from 'child_process';
 
-export interface SupervisorOptions {
-  config: Config;
-  runsDir: string;
-  maxRestarts?: number;
-}
+export async function runSupervisor(runsDir: string): Promise<number> {
+  mkdirSync(runsDir, { recursive: true });
+  const logPath = join(runsDir, 'supervisor.log');
+  let crashCount = 0;
+  let lastStart = Date.now();
+  let shuttingDown = false;
 
-export async function runSupervisor(options: SupervisorOptions): Promise<void> {
-  const { config, runsDir, maxRestarts = 10 } = options;
-  let restarts = 0;
-  let lastShiftId: string | null = null;
-  
-  while (restarts < maxRestarts) {
-    try {
-      // Check if there's an existing shift to resume
-      const { readdirSync, existsSync } = await import('fs');
-      const runsEntries = readdirSync(runsDir, { withFileTypes: true })
-        .filter(d => d.isDirectory())
-        .map(d => d.name)
-        .sort()
-        .reverse();
-      
-      let shiftId: string | undefined;
-      let resume = false;
-      
-      if (runsEntries.length > 0) {
-        const latestShift = runsEntries[0];
-        const stateManager = new StateManager(runsDir, latestShift);
-        const state = stateManager.load();
-        
-        if (state && !stateManager.isShiftEnded()) {
-          // Check if lock is stale (dead process)
-          const lock = new ShiftLock(runsDir, latestShift);
-          if (!lock.isHeld()) {
-            shiftId = latestShift;
-            resume = true;
-            lastShiftId = latestShift;
-          }
-        }
-      }
-      
-      if (!shiftId) {
-        shiftId = generateShiftId();
-      }
-      
-      await runShift({ config, runsDir, shiftId, resume });
-      
-      // Shift completed normally
-      break;
-      
-    } catch (error) {
-      restarts++;
-      console.error(`Supervisor: Shift crashed (restart ${restarts}/${maxRestarts}):`, error);
-      
-      if (restarts >= maxRestarts) {
-        console.error('Supervisor: Max restarts reached, giving up');
-        throw error;
-      }
-      
-      // Wait before restart
-      await new Promise(r => setTimeout(r, 5000));
+  process.on('SIGINT', () => { shuttingDown = true; });
+  process.on('SIGTERM', () => { shuttingDown = true; });
+
+  while (true) {
+    const child = spawn(process.execPath, [fileURLToPath(new URL('./index.js', import.meta.url))], { stdio: 'inherit' });
+    appendFileSync(logPath, JSON.stringify({ timestamp: new Date().toISOString(), event: 'worker-started', pid: child.pid }) + '\n');
+    console.log(`Worker started with pid ${child.pid}`);
+
+    const exitInfo = await new Promise<{ code: number | null; signal: string | null }>((resolve) => {
+      child.on('close', (code, signal) => resolve({ code, signal }));
+    });
+
+    if (exitInfo.code === 0) {
+      return 0;
     }
+
+    if (shuttingDown && (exitInfo.signal === 'SIGINT' || exitInfo.signal === 'SIGTERM')) {
+      return 1;
+    }
+
+    const now = Date.now();
+    if (now - lastStart > 10 * 60 * 1000) {
+      crashCount = 0;
+    }
+    lastStart = now;
+    crashCount++;
+
+    const crashEntry = { timestamp: new Date().toISOString(), event: 'worker-crashed', code: exitInfo.code, signal: exitInfo.signal, restart: crashCount };
+    appendFileSync(logPath, JSON.stringify(crashEntry) + '\n');
+    console.log(`Worker crashed: code=${exitInfo.code}, signal=${exitInfo.signal}, restart=${crashCount}`);
+
+    if (crashCount >= 10) {
+      return 1;
+    }
+
+    await new Promise(r => setTimeout(r, 5000));
   }
 }
