@@ -5,6 +5,7 @@ import { createWorkflow, CycleInput, CycleOutput } from './workflow.js';
 import { removeWorktree } from './git.js';
 import { join } from 'path';
 import { AgentWorkflowRunner, AgentWorkflow, AgentWorkflowRunInput, AgentWorkflowRunOutput, AgentWorkflowResumeOptions, JsonValue } from '@future-agi/omega-core';
+import { SaboteurOutput } from './agents.js';
 
 export interface CycleContext {
   cycleId: number;
@@ -27,6 +28,7 @@ function toRunInput(context: CycleContext, bug?: BugRecord, worktreePath?: strin
     tirionBin: context.config.tirionBin,
     targetTestCommand: context.config.targetTestCommand,
     worktreePath: worktreePath || context.worktreePath || '',
+    branchName: `cycle-${context.shiftId}-${context.cycleId}`,
   };
   
   if (bug) {
@@ -46,14 +48,33 @@ function toRunInput(context: CycleContext, bug?: BugRecord, worktreePath?: strin
   };
 }
 
-function fromRunOutput(output: AgentWorkflowRunOutput): CycleOutput {
+function saboteurToBugRecord(bug: SaboteurOutput, cycleId: number): BugRecord {
+  const now = new Date().toISOString();
+  return {
+    id: bug.id,
+    file: bug.file,
+    originalText: bug.originalText,
+    replacementText: bug.replacementText,
+    reason: bug.reason,
+    attempts: 0,
+    status: 'pending',
+    cycleId,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+function fromRunOutput(output: AgentWorkflowRunOutput, cycleId: number): CycleOutput {
   const finalOutput = output.output as any;
+  const saboteurBug = finalOutput?.bug as SaboteurOutput | undefined;
   return {
     success: output.status === 'succeeded',
     message: finalOutput?.message || (output.status === 'failed' ? 'Workflow failed' : 'Workflow completed'),
-    bug: finalOutput?.bug,
+    bug: saboteurBug ? saboteurToBugRecord(saboteurBug, cycleId) : undefined,
     worktreePath: finalOutput?.worktreePath,
     testFilesChanged: finalOutput?.testFilesChanged,
+    reviewApprove: finalOutput?.reviewApprove,
+    reviewReason: finalOutput?.reviewReason,
   };
 }
 
@@ -72,7 +93,7 @@ export async function runCycle(context: CycleContext): Promise<{ success: boolea
     return { success: false, message: `Cycle error: ${error}` };
   }
   
-  const result = fromRunOutput(runOutput);
+  const result = fromRunOutput(runOutput, cycleId);
   
   if (!result.success) {
     // Check if bug was caught (which is a success)
@@ -158,7 +179,7 @@ export async function resumeCycle(context: CycleContext): Promise<{ success: boo
     return { success: false, message: `Resume error: ${error}` };
   }
   
-  const result = fromRunOutput(runOutput);
+  const result = fromRunOutput(runOutput, cycleId);
   
   if (!result.success) {
     if (result.message.includes('caught')) {
