@@ -36,8 +36,10 @@ function isOver(config: Config, state: StateManager): boolean {
 
 async function pause(config: Config, state: StateManager): Promise<void> {
   const endTime = state.getEndTime();
-  const now = Date.now();
-  const timeLeft = endTime - now;
+  if (endTime === null) {
+    return;
+  }
+  const timeLeft = endTime.getTime() - Date.now();
   const gapMs = config.cycleGapMinutes * 60000;
   const waitMs = Math.min(gapMs, timeLeft > 0 ? timeLeft : 0);
   if (waitMs > 0) {

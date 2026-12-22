@@ -22,7 +22,7 @@ describe('config', () => {
   
   it('loads config from environment variables', () => {
     process.env.TARGET_REPO = '/test/repo';
-    process.env.TARGET_TEST_COMMAND = 'npm test';
+    process.env.TARGET_TEST_COMMAND = '["npm","test"]';
     process.env.MODEL_BASE_URL = 'https://api.example.com';
     process.env.MODEL_NAME = 'test-model';
     process.env.MODEL_API_KEY = 'test-key';
@@ -35,7 +35,7 @@ describe('config', () => {
     const config = loadConfig();
     
     expect(config.targetRepo).toBe('/test/repo');
-    expect(config.targetTestCommand).toBe('npm test');
+    expect(config.targetTestCommand).toEqual(['npm', 'test']);
     expect(config.modelBaseUrl).toBe('https://api.example.com');
     expect(config.modelName).toBe('test-model');
     expect(config.modelApiKey).toBe('test-key');
@@ -48,7 +48,7 @@ describe('config', () => {
   
   it('uses defaults for optional values', () => {
     process.env.TARGET_REPO = '/test/repo';
-    process.env.TARGET_TEST_COMMAND = 'npm test';
+    process.env.TARGET_TEST_COMMAND = '["npm","test"]';
     process.env.MODEL_BASE_URL = 'https://api.example.com';
     process.env.MODEL_NAME = 'test-model';
     process.env.MODEL_API_KEY = 'test-key';
@@ -69,10 +69,22 @@ describe('config', () => {
     expect(() => loadConfig()).toThrow('Missing required environment variable: TARGET_TEST_COMMAND');
   });
   
+  it('parses JSON array string for TARGET_TEST_COMMAND', () => {
+    process.env.TARGET_REPO = '/test/repo';
+    process.env.TARGET_TEST_COMMAND = '["node","--test"]';
+    process.env.MODEL_BASE_URL = 'https://api.example.com';
+    process.env.MODEL_NAME = 'test-model';
+    process.env.MODEL_API_KEY = 'test-key';
+    
+    const config = loadConfig();
+    
+    expect(config.targetTestCommand).toEqual(['node', '--test']);
+  });
+  
   it('redacts secrets from text', () => {
     const config = {
       targetRepo: '/test',
-      targetTestCommand: 'npm test',
+      targetTestCommand: ['npm', 'test'],
       modelBaseUrl: 'https://api.example.com',
       modelName: 'test-model',
       modelApiKey: 'secret-key-123',

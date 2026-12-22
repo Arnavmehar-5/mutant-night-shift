@@ -1,6 +1,6 @@
 import { readFileSync, existsSync, readdirSync, writeFileSync, mkdirSync } from 'fs';
 import { join, dirname } from 'path';
-import { ShiftState, BugRecord } from './state.js';
+import { ShiftState } from './state.js';
 import { LogEntry } from './log.js';
 
 export function readShift(runsDir: string, shiftId: string): { state: ShiftState; entries: LogEntry[] } | null {
@@ -60,14 +60,13 @@ export interface CountResult {
 }
 
 export function countResults(state: ShiftState, entries: LogEntry[]): CountResult {
-  const finishedStatuses = ['caught', 'invalid', 'error', 'unverified', 'rejected', 'committed'] as const;
   const bugsByStatus = new Map<string, number>();
   
   for (const bug of state.bugs) {
     bugsByStatus.set(bug.status, (bugsByStatus.get(bug.status) ?? 0) + 1);
   }
   
-  const cycles = state.bugs.filter(b => finishedStatuses.includes(b.status as any)).length;
+  const cycles = state.bugs.length;
   const caught = bugsByStatus.get('caught') ?? 0;
   const invalid = bugsByStatus.get('invalid') ?? 0;
   const errors = bugsByStatus.get('error') ?? 0;
@@ -75,7 +74,7 @@ export function countResults(state: ShiftState, entries: LogEntry[]): CountResul
   const rejected = bugsByStatus.get('rejected') ?? 0;
   const committed = bugsByStatus.get('committed') ?? 0;
   const gapsFound = unverified + rejected + committed;
-  const resumes = entries.filter(e => e.status === 'resume').length;
+  const resumes = entries.filter(e => e.status === 'resume' && e.step === 'shift').length;
   
   return { cycles, caught, invalid, errors, unverified, rejected, committed, gapsFound, resumes };
 }
@@ -128,7 +127,7 @@ export function generateMorningReport(runsDir: string, shiftId: string): Morning
   }));
   
   const resumes: MorningReportResume[] = entries
-    .filter(e => e.status === 'resume')
+    .filter(e => e.status === 'resume' && e.step === 'shift')
     .map(e => ({
       cycleId: e.cycleId,
       message: e.message,

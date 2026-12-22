@@ -1,8 +1,11 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { spawnSync } from 'child_process';
 import { runGit, getChangedFiles, isTestFile } from '../git.js';
 import { runCommand } from '../runner.js';
 import { result, toJson, type Bug, type StepResult } from './types.js';
+import type { ToolRegistry } from '@future-agi/omega-core';
+import type { JsonValue } from '@future-agi/omega-core';
 
 export interface WriteTestInput {
   next: boolean;
@@ -17,7 +20,7 @@ export interface WriteTestInput {
 function buildPrompt(bug: Bug, source: string): string {
   return `File: ${bug.file}
 
-\`\`\`typescript
+\`\`\`
 ${source}
 \`\`\`
 
@@ -26,13 +29,18 @@ Our tests would not notice if this code: ${bug.originalText} were changed to: ${
 Why it matters: ${bug.reason}
 
 Rules:
-1. Write ONE focused test in the project's existing style.
+1. Create ONE NEW test file next to the existing tests, in their style, with one focused test. Do not edit existing test files.
 2. It must pass on the current code and would fail after that change.
 3. The source is correct, never edit it.
-4. Create or edit test files only.
+4. Create test files only.
 5. Read files with cat.
 6. Run the tests once.
 7. Do not commit.`;
+}
+
+function stopLeftover(worktreePath: string): void {
+  const escaped = worktreePath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  spawnSync('pkill', ['-f', '--', escaped]);
 }
 
 async function runTirionWriteTest(
@@ -68,6 +76,8 @@ export async function runWriteTest(input: WriteTestInput): Promise<StepResult> {
   }
 
   try {
+    stopLeftover(input.worktreePath);
+
     const checkoutResult = runGit(['checkout', '--', '.'], input.worktreePath);
     if (!checkoutResult.success) {
       return result('error', `git checkout failed: ${checkoutResult.stderr}`, { bug: input.bug });
@@ -103,7 +113,7 @@ export async function runWriteTest(input: WriteTestInput): Promise<StepResult> {
   }
 }
 
-export function registerWriteTestTool(tools: { register: (tool: any) => void }): void {
+export function registerWriteTestTool(tools: ToolRegistry): void {
   tools.register({
     name: 'write_test',
     description: 'Write a focused test that catches the bug',
@@ -120,6 +130,6 @@ export function registerWriteTestTool(tools: { register: (tool: any) => void }):
       },
       required: ['next', 'outcome', 'message', 'bug', 'worktreePath', 'tirionBin', 'tirionTimeoutSeconds']
     },
-    execute: async (input: Record<string, any>): Promise<any> => toJson(await runWriteTest(input as unknown as WriteTestInput))
+    execute: async (input: Record<string, JsonValue>): Promise<JsonValue> => toJson(await runWriteTest(input as unknown as WriteTestInput))
   });
 }

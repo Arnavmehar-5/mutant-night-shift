@@ -17,6 +17,11 @@ async function work(): Promise<void> {
 function showReport(shiftId?: string): void {
   const runsDir = getRunsDir();
   const id = shiftId ?? latestShiftId(runsDir);
+  if (id === null) {
+    console.error('No shift found');
+    process.exitCode = 1;
+    return;
+  }
   const report = generateMorningReport(runsDir, id);
   if (report) {
     console.log(formatMorningReport(report));

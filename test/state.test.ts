@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { StateManager, BugRecord, ShiftState } from '../src/state.js';
-import { existsSync, rmSync, readFileSync } from 'fs';
+import { StateManager, BugRecord, ShiftState, StepResult } from '../src/state.js';
+import { existsSync, rmSync } from 'fs';
 import { join } from 'path';
 
 describe('state', () => {
@@ -124,27 +124,81 @@ describe('state', () => {
     expect(stateManager.getCurrentCycle()).toBe(2);
   });
   
-  it('manages checkpoints', () => {
+  it('records and checks results', () => {
     const shiftId = 'test-shift-7';
     const stateManager = new StateManager(testRunsDir, shiftId);
     stateManager.createInitial(shiftId, 6.5);
     
-    expect(stateManager.getCheckpoint()).toBeNull();
+    const stepResult: StepResult = {
+      next: true,
+      outcome: 'success',
+      message: 'All good',
+      bug: null,
+      testFiles: ['test/a.ts'],
+      diff: ''
+    };
     
-    stateManager.setCheckpoint(1, 'plant', { bugId: 'bug-1', worktreePath: '/tmp/wt' });
+    stateManager.recordResult(1, 'src/math.ts', stepResult);
     
-    const checkpoint = stateManager.getCheckpoint();
-    expect(checkpoint).not.toBeNull();
-    expect(checkpoint!.cycleId).toBe(1);
-    expect(checkpoint!.step).toBe('plant');
-    expect(checkpoint!.data.bugId).toBe('bug-1');
+    expect(stateManager.hasResult(1)).toBe(true);
+    expect(stateManager.hasResult(2)).toBe(false);
+  });
+  
+  it('stores message as reason when bug is null', () => {
+    const shiftId = 'test-shift-8';
+    const stateManager = new StateManager(testRunsDir, shiftId);
+    stateManager.createInitial(shiftId, 6.5);
     
-    stateManager.clearCheckpoint();
-    expect(stateManager.getCheckpoint()).toBeNull();
+    const stepResult: StepResult = {
+      next: false,
+      outcome: 'failed',
+      message: 'Test failed',
+      bug: null,
+      testFiles: [],
+      diff: ''
+    };
+    
+    stateManager.recordResult(1, 'src/math.ts', stepResult);
+    
+    const result = stateManager.getResult(1);
+    expect(result).not.toBeNull();
+    expect(result!.bug).toBeNull();
+    expect(result!.message).toBe('Test failed');
+  });
+  
+  it('triedFor returns a => b format', () => {
+    const shiftId = 'test-shift-9';
+    const stateManager = new StateManager(testRunsDir, shiftId);
+    stateManager.createInitial(shiftId, 6.5);
+    
+    stateManager.addBug({
+      file: 'src/math.ts',
+      originalText: 'a',
+      replacementText: 'b',
+      reason: 'Test',
+      attempts: 0,
+      status: 'pending',
+      cycleId: 1
+    });
+    
+    const tried = stateManager.triedFor('src/math.ts');
+    expect(tried).toBe('a => b');
+  });
+  
+  it('markFinished makes isShiftEnded true', () => {
+    const shiftId = 'test-shift-10';
+    const stateManager = new StateManager(testRunsDir, shiftId);
+    stateManager.createInitial(shiftId, 6.5);
+    
+    expect(stateManager.isShiftEnded()).toBe(false);
+    
+    stateManager.markFinished();
+    
+    expect(stateManager.isShiftEnded()).toBe(true);
   });
   
   it('tracks shift end time', async () => {
-    const shiftId = 'test-shift-8';
+    const shiftId = 'test-shift-11';
     const stateManager = new StateManager(testRunsDir, shiftId);
     // Very short shift: 0.000001 hours = 3.6ms
     stateManager.createInitial(shiftId, 0.000001);
@@ -158,7 +212,7 @@ describe('state', () => {
   });
   
   it('gets bugs by status', () => {
-    const shiftId = 'test-shift-9';
+    const shiftId = 'test-shift-12';
     const stateManager = new StateManager(testRunsDir, shiftId);
     stateManager.createInitial(shiftId, 6.5);
     
