@@ -1,5 +1,7 @@
 # Mutant Night Shift
 
+*Built for Night Shift Hackathon 2026 by WeMakeDevs.*
+
 A crew that works overnight to find weak tests. It plants one small bug in a copy of a project; if the project's tests still pass, the tests have a gap; a new test is written, proven, reviewed and committed to its own local branch.
 
 ## The crew
