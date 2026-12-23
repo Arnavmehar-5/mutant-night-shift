@@ -41,7 +41,7 @@ interface FileIssues {
 
 function measure(measures: Array<{ metric: string; value?: string }> | undefined, metric: string): number {
   const found = measures?.find((m) => m.metric === metric);
-  const value = found?.value ? Number(found.value) : NaN;
+  const value = found?.value ? Number(found.value) : Number.NaN;
   return Number.isFinite(value) ? value : 0;
 }
 
