@@ -40,7 +40,7 @@ Rules:
 
 function stopLeftover(worktreePath: string): void {
   const escaped = worktreePath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  spawnSync('pkill', ['-f', '--', escaped]);
+  spawnSync('/usr/bin/pkill', ['-f', '--', escaped]);
 }
 
 async function runTirionWriteTest(

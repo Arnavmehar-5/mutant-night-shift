@@ -37,9 +37,16 @@ function isSourceFile(filePath: string): boolean {
   return hasSourceExtension(filePath) && !matchesExcludePattern(filePath);
 }
 
+function stripTrailingSlashes(path: string): string {
+  while (path.endsWith('/')) {
+    path = path.slice(0, -1);
+  }
+  return path;
+}
+
 function matchesSourceDir(filePath: string, sourceDir: string): boolean {
   if (!sourceDir) return true;
-  const prefix = sourceDir.replace(/\/+$/, '') + '/';
+  const prefix = stripTrailingSlashes(sourceDir) + '/';
   return filePath.startsWith(prefix);
 }
 
@@ -60,7 +67,7 @@ export function pickSourceFile(repoPath: string, cycleId: number, sourceDir = ''
     .filter(isSourceFile)
     .filter(f => matchesSourceDir(f, sourceDir))
     .filter(f => isValidSize(f, repoPath))
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
 
   if (filteredFiles.length === 0) return null;
 

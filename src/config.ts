@@ -53,7 +53,7 @@ function getOptionalNumber(key: string, defaultValue: number): number {
   const value = getEnv(key);
   if (!value) return defaultValue;
   const parsed = Number(value);
-  if (isNaN(parsed)) return defaultValue;
+  if (Number.isNaN(parsed)) return defaultValue;
   return parsed;
 }
 

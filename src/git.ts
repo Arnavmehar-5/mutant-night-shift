@@ -1,5 +1,7 @@
 import { spawnSync } from 'child_process';
 
+const GIT = '/usr/bin/git';
+
 export interface GitResult {
   success: boolean;
   stdout: string;
@@ -8,7 +10,7 @@ export interface GitResult {
 }
 
 export function runGit(args: string[], cwd: string): GitResult {
-  const result = spawnSync('git', args, {
+  const result = spawnSync(GIT, args, {
     cwd,
     encoding: 'utf-8',
     maxBuffer: 1024 * 1024
