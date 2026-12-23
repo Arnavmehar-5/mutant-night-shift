@@ -22,6 +22,30 @@ A crew that works overnight to find weak tests. It plants one small bug in a cop
 | review | Inspector accepts or rejects the test |
 | commit | Accepted test is committed to a local branch |
 
+## How a cycle works
+
+```mermaid
+flowchart TD
+    A[Worker starts a cycle] --> B{SONAR_PROJECT set?}
+    B -->|yes| C[Scout reads SonarQube and picks a file]
+    B -->|no| D[Next file in order]
+    C --> E[Saboteur proposes a bug]
+    D --> E
+    E --> F[Code plants the bug in a worktree copy and runs the tests]
+    F -->|tests fail| G[Bug already caught]
+    F -->|tests pass| H[Tirion writes a new test on the correct code]
+    H --> I[Code checks: passes on correct code, fails with the bug]
+    I -->|not proven| J[Test thrown away]
+    I -->|proven| K[Inspector reviews the test]
+    K -->|rejected| J
+    K -->|approved| L[Test committed to a local branch]
+    G --> M[Result recorded, next cycle]
+    J --> M
+    L --> M
+```
+
+The supervisor runs beside this and starts a new worker if the old one crashes. When the shift ends, the worker writes the morning report.
+
 ## Safety
 
 - Work runs in a git worktree copy; the target's main checkout is never changed.
@@ -46,14 +70,55 @@ A crew that works overnight to find weak tests. It plants one small bug in a cop
 
 ## Run it
 
-- Node 22.18+, Tirion installed and signed in or with its own model.
-- `npm install`
-- `npm run build`
-- Copy `.env.example` to `.env` and fill it in.
-- `npm start`
-- `npm run status`
-- `npm run report`
-- `npm run plug-test` in a second terminal.
+Requirements: Node.js 22.18+, Git, and Tirion installed and signed in or with its own model.
+
+```bash
+npm install
+npm run build
+cp .env.example .env
+```
+
+Fill in `.env`, then start the shift:
+
+```bash
+npm start
+```
+
+In a second terminal, as needed:
+
+```bash
+npm run status
+npm run report
+npm run plug-test
+```
+
+## What each file does
+
+| File | Job |
+|---|---|
+| `src/index.ts` | Commands: worker, supervise, status, report, plug-test |
+| `src/config.ts` | Reads the settings and hides the API key in messages |
+| `src/supervisor.ts` | Starts the worker and restarts it after a crash |
+| `src/worker.ts` | Runs cycles one after another until the shift ends |
+| `src/cycle.ts` | Prepares one cycle, saves and resumes checkpoints, records the result |
+| `src/workflow.ts` | The Omega workflow: the order of agents and steps |
+| `src/agents.ts` | The Scout, Saboteur and Inspector and their instructions |
+| `src/pick-source.ts` | Lists the source files and picks the next one in order |
+| `src/steps/read-sonar.ts` | Reads the SonarQube Cloud results |
+| `src/steps/choose.ts` | Checks the Scout's choice, or uses the normal order |
+| `src/steps/plant.ts` | Creates the worktree, plants the bug and runs the existing tests |
+| `src/steps/write-test.ts` | Runs Tirion and refuses changes to files that are not tests |
+| `src/steps/verify.ts` | Proves the test: passes on the correct code, fails with the bug |
+| `src/steps/commit.ts` | Reads the Inspector's decision and commits an approved test |
+| `src/steps/types.ts` | Shared types and the test runner helper |
+| `src/git.ts` | Git commands and worktree cleanup |
+| `src/runner.ts` | Runs a command with a time limit |
+| `src/state.ts` | Saves results and the bugs already tried |
+| `src/log.ts` | Writes the timestamped log |
+| `src/report.ts` | Builds the morning report |
+| `src/status.ts` | Shows how the current shift is going |
+| `src/lock.ts` | Stops two workers from running the same shift |
+| `src/plug-test.ts` | The pull-the-plug test |
 
 ## Logs
 
