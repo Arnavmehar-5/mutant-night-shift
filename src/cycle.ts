@@ -3,7 +3,7 @@ import { ShiftLogger } from './log.js';
 import { StateManager } from './state.js';
 import { createWorkflow, CycleInput } from './workflow.js';
 import { removeWorktree, runGit } from './git.js';
-import { pickSourceFile } from './pick-source.js';
+import { pickSourceFile, listSourceFiles } from './pick-source.js';
 import { readFileSync, writeFileSync, renameSync, rmSync, existsSync } from 'fs';
 import { join } from 'path';
 import {
@@ -43,6 +43,22 @@ function readCheckpoint(path: string, cycleId: number): AgentWorkflowCheckpoint 
   }
 }
 
+function chooseOutput(checkpoint: AgentWorkflowCheckpoint): { file: string; message: string } | null {
+  const nodes = checkpoint.state?.nodes as Record<string, unknown> | undefined;
+  if (!nodes) return null;
+  const chooseNode = nodes.choose as { output?: unknown; content?: unknown } | undefined;
+  if (!chooseNode) return null;
+  const output = chooseNode.output ?? chooseNode.content;
+  if (output && typeof output === 'object' && 'file' in output && 'message' in output) {
+    const file = (output as Record<string, unknown>).file;
+    const message = (output as Record<string, unknown>).message;
+    if (typeof file === 'string' && typeof message === 'string') {
+      return { file, message };
+    }
+  }
+  return null;
+}
+
 function saveCheckpoint(
   path: string,
   checkpoint: AgentWorkflowCheckpoint,
@@ -56,12 +72,34 @@ function saveCheckpoint(
   for (const id of checkpoint.completedNodeIds) {
     if (!seenSteps.has(id)) {
       seenSteps.add(id);
-      logger.success(cycleId, id, `Finished step ${id}`);
+      if (id === 'choose') {
+        const chosen = chooseOutput(checkpoint);
+        if (chosen) {
+          logger.success(cycleId, id, chosen.message);
+        } else {
+          logger.success(cycleId, id, `Finished step ${id}`);
+        }
+      } else {
+        logger.success(cycleId, id, `Finished step ${id}`);
+      }
     }
   }
   const tempPath = path + '.tmp';
   writeFileSync(tempPath, JSON.stringify(checkpoint, null, 2), 'utf-8');
   renameSync(tempPath, path);
+}
+
+function buildCandidatesAndCounts(config: Config, state: StateManager): { candidates: string[]; triedByFile: Record<string, string>; tryCounts: Record<string, number> } {
+  const candidates = config.sonarProject ? listSourceFiles(config.targetRepo, config.sourceDir) : [];
+  const triedByFile: Record<string, string> = {};
+  const tryCounts: Record<string, number> = {};
+  const loaded = state.load();
+  const bugs = loaded?.bugs ?? [];
+  for (const file of candidates) {
+    triedByFile[file] = state.triedFor(file);
+    tryCounts[file] = bugs.filter(b => b.file === file).length;
+  }
+  return { candidates, triedByFile, tryCounts };
 }
 
 function newInput(deps: CycleDeps, cycleId: number): CycleInput | null {
@@ -74,6 +112,7 @@ function newInput(deps: CycleDeps, cycleId: number): CycleInput | null {
   const worktreePath = join(config.worktreeBaseDir, shiftId, `cycle-${cycleId}`);
   const branchName = `cycle-${shiftId}-${cycleId}`;
   const tried = state.triedFor(file) || 'nothing yet';
+  const { candidates, triedByFile, tryCounts } = buildCandidatesAndCounts(config, state);
   return {
     cycleId,
     shiftId,
@@ -86,6 +125,11 @@ function newInput(deps: CycleDeps, cycleId: number): CycleInput | null {
     file,
     source,
     tried,
+    sonarProject: config.sonarProject,
+    sonarUrl: config.sonarUrl,
+    candidates,
+    tryCounts,
+    triedByFile,
   };
 }
 
@@ -162,8 +206,14 @@ export async function runCycle(deps: CycleDeps, cycleId: number): Promise<StepRe
   const { config, logger, state, shiftId } = deps;
   const ckptPath = checkpointPath(config, shiftId);
 
+  let chosenFile: string | undefined;
+
   const { runner, workflow } = createWorkflow(config, (checkpoint: AgentWorkflowCheckpoint) => {
     saveCheckpoint(ckptPath, checkpoint, logger, cycleId, seenSteps);
+    const chosen = chooseOutput(checkpoint);
+    if (chosen) {
+      chosenFile = chosen.file;
+    }
   });
 
   const saved = readCheckpoint(ckptPath, cycleId);
@@ -178,6 +228,6 @@ export async function runCycle(deps: CycleDeps, cycleId: number): Promise<StepRe
 
   const file = String(input.file);
   const r = await execute(deps, cycleId, saved, input, runner, workflow, ckptPath, seenSteps);
-  finish(deps, cycleId, file, r);
+  finish(deps, cycleId, chosenFile ?? file, r);
   return r;
 }
