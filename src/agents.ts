@@ -17,7 +17,7 @@ export function createAgents(config: Config): { saboteur: AgentSpec; inspector: 
     name: 'Saboteur',
     model: config.modelName,
     tools: [],
-    instructions: `You are the Saboteur agent. Your task is to introduce one small realistic mistake in the given file that existing tests might miss. Focus on boundaries, negations, defaults, or missing cases. Do not introduce syntax or type errors. Do not repeat a mistake from the tried list. Answer ONLY as raw JSON without code fences with fields: file, originalText, replacementText, reason. The file field must equal the given path. The originalText must be copied exactly from the file and occur exactly once.`
+    instructions: `You are the Saboteur agent. Your task is to introduce one small realistic mistake in the given file that existing tests might miss. Focus on boundaries, negations, defaults, or missing cases. Do not introduce syntax or type errors. Do not repeat a mistake from the tried list. Answer ONLY as raw JSON without code fences with fields: file, originalText, replacementText, reason. The file field must equal the given path. The originalText must be copied exactly from the file and occur exactly once. If a line could appear more than once, copy it together with a neighbouring line, keeping line breaks and spaces exactly. Keep originalText short: at most five lines.`
   };
 
   const inspector: AgentSpec = {
