@@ -1,0 +1,110 @@
+{"shiftId":"2026-12-23T10-28-32","cycleId":0,"step":"shift","status":"start","message":"Started shift 2026-12-23T10-28-32 for 0.75 hours","timestamp":"2026-12-23T10:28:32.491Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":1,"step":"cycle","status":"start","message":"Started cycle 1","timestamp":"2026-12-23T10:28:32.491Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":1,"step":"input","status":"success","message":"Finished step input","timestamp":"2026-12-23T10:28:32.519Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":1,"step":"read_sonar","status":"success","message":"Finished step read_sonar","timestamp":"2026-12-23T10:28:33.003Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":1,"step":"scout","status":"success","message":"Finished step scout","timestamp":"2026-12-23T10:28:41.052Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":1,"step":"choose","status":"success","message":"Scout chose src/steps/plant.ts. Reason: Highest cognitive complexity (25) and never tried (0 times) making bugs likely to hide undetected.","timestamp":"2026-12-23T10:28:41.055Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":1,"step":"pick","status":"success","message":"Finished step pick","timestamp":"2026-12-23T10:31:02.205Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":1,"step":"plant","status":"success","message":"Finished step plant","timestamp":"2026-12-23T10:31:05.444Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":1,"step":"write_test","status":"success","message":"Finished step write_test","timestamp":"2026-12-23T10:34:18.208Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":1,"step":"verify","status":"success","message":"Finished step verify","timestamp":"2026-12-23T10:34:21.288Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":1,"step":"review","status":"success","message":"Finished step review","timestamp":"2026-12-23T10:34:27.467Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":1,"step":"commit","status":"success","message":"Finished step commit","timestamp":"2026-12-23T10:34:27.503Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":1,"step":"cycle","status":"success","message":"unverified: The new test misses the bug","timestamp":"2026-12-23T10:34:27.528Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":2,"step":"cycle","status":"start","message":"Started cycle 2","timestamp":"2026-12-23T10:34:27.528Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":2,"step":"input","status":"success","message":"Finished step input","timestamp":"2026-12-23T10:34:27.546Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":2,"step":"read_sonar","status":"success","message":"Finished step read_sonar","timestamp":"2026-12-23T10:34:28.115Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":2,"step":"scout","status":"success","message":"Finished step scout","timestamp":"2026-12-23T10:34:37.186Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":2,"step":"choose","status":"success","message":"Scout chose src/cycle.ts. Reason: Highest cognitive complexity (20) among files never tried (tried 0 times).","timestamp":"2026-12-23T10:34:37.189Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":2,"step":"pick","status":"success","message":"Finished step pick","timestamp":"2026-12-23T10:38:24.135Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":2,"step":"plant","status":"success","message":"Finished step plant","timestamp":"2026-12-23T10:38:27.344Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":2,"step":"write_test","status":"success","message":"Finished step write_test","timestamp":"2026-12-23T10:42:09.148Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":2,"step":"verify","status":"success","message":"Finished step verify","timestamp":"2026-12-23T10:42:12.239Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":2,"step":"review","status":"success","message":"Finished step review","timestamp":"2026-12-23T10:42:14.104Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":2,"step":"commit","status":"success","message":"Finished step commit","timestamp":"2026-12-23T10:42:14.134Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":2,"step":"cycle","status":"success","message":"unverified: The new test misses the bug","timestamp":"2026-12-23T10:42:14.160Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":3,"step":"cycle","status":"start","message":"Started cycle 3","timestamp":"2026-12-23T10:42:14.161Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":3,"step":"input","status":"success","message":"Finished step input","timestamp":"2026-12-23T10:42:14.180Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":3,"step":"read_sonar","status":"success","message":"Finished step read_sonar","timestamp":"2026-12-23T10:42:14.581Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":3,"step":"scout","status":"success","message":"Finished step scout","timestamp":"2026-12-23T10:42:23.810Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":3,"step":"choose","status":"success","message":"Scout chose src/status.ts. Reason: Highest cognitive complexity (20) among untried files (tried 0).","timestamp":"2026-12-23T10:42:23.812Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":3,"step":"pick","status":"success","message":"Finished step pick","timestamp":"2026-12-23T10:44:21.978Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":3,"step":"plant","status":"success","message":"Finished step plant","timestamp":"2026-12-23T10:44:25.245Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":3,"step":"write_test","status":"success","message":"Finished step write_test","timestamp":"2026-12-23T10:46:23.792Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":3,"step":"verify","status":"success","message":"Finished step verify","timestamp":"2026-12-23T10:46:26.935Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":3,"step":"review","status":"success","message":"Finished step review","timestamp":"2026-12-23T10:46:41.860Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":3,"step":"commit","status":"success","message":"Finished step commit","timestamp":"2026-12-23T10:46:41.939Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":3,"step":"cycle","status":"success","message":"committed: Committed on cycle-2026-12-23T10-28-32-3. Inspector: The test suite comprehensively covers real behavior of getStatus across multiple scenarios: missing shift directory, missing state.json, missing shift.log, empty log entries, populated log entries, lock file absence, and bug count calculations. Each test isolates a distinct condition, uses realistic file I/O setup/teardown, and asserts against the public StatusInfo shape. No tests are trivial, duplicated, or brittle—they validate actual integration with the filesystem and log parsing logic.","timestamp":"2026-12-23T10:46:41.949Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":4,"step":"cycle","status":"start","message":"Started cycle 4","timestamp":"2026-12-23T10:46:41.949Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":4,"step":"input","status":"success","message":"Finished step input","timestamp":"2026-12-23T10:46:41.968Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":4,"step":"read_sonar","status":"success","message":"Finished step read_sonar","timestamp":"2026-12-23T10:46:42.405Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":4,"step":"scout","status":"success","message":"Finished step scout","timestamp":"2026-12-23T10:46:59.247Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":4,"step":"choose","status":"success","message":"Scout chose src/lock.ts. Reason: Highest cognitive complexity (19) among untried files (tried 0 times), increasing likelihood of hidden bugs.","timestamp":"2026-12-23T10:46:59.253Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":4,"step":"pick","status":"success","message":"Finished step pick","timestamp":"2026-12-23T10:49:32.870Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":4,"step":"plant","status":"success","message":"Finished step plant","timestamp":"2026-12-23T10:49:36.105Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":4,"step":"write_test","status":"success","message":"Finished step write_test","timestamp":"2026-12-23T10:53:04.710Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":4,"step":"verify","status":"success","message":"Finished step verify","timestamp":"2026-12-23T10:53:07.835Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":4,"step":"review","status":"success","message":"Finished step review","timestamp":"2026-12-23T10:53:24.985Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":4,"step":"commit","status":"success","message":"Finished step commit","timestamp":"2026-12-23T10:53:25.064Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":4,"step":"cycle","status":"success","message":"committed: Committed on cycle-2026-12-23T10-28-32-4. Inspector: This test validates a critical edge case: when a lock file exists with the current process's PID but the instance doesn't hold the lock (e.g., after process restart with PID reuse). It verifies the release() guard correctly prevents releasing a lock the instance doesn't own, which is real, non-trivial behavior not covered by existing tests.","timestamp":"2026-12-23T10:53:25.073Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":5,"step":"cycle","status":"start","message":"Started cycle 5","timestamp":"2026-12-23T10:53:25.073Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":5,"step":"input","status":"success","message":"Finished step input","timestamp":"2026-12-23T10:53:25.091Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":5,"step":"read_sonar","status":"success","message":"Finished step read_sonar","timestamp":"2026-12-23T10:53:25.658Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":5,"step":"scout","status":"success","message":"Finished step scout","timestamp":"2026-12-23T10:53:32.648Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":5,"step":"choose","status":"success","message":"Scout chose src/state.ts. Reason: Highest cognitive complexity (19) among untried files (tried 0 times) with substantial size (171 lines).","timestamp":"2026-12-23T10:53:32.650Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":5,"step":"pick","status":"success","message":"Finished step pick","timestamp":"2026-12-23T10:54:20.607Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":5,"step":"plant","status":"success","message":"Finished step plant","timestamp":"2026-12-23T10:54:23.841Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":5,"step":"write_test","status":"success","message":"Finished step write_test","timestamp":"2026-12-23T10:59:24.491Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":5,"step":"verify","status":"success","message":"Finished step verify","timestamp":"2026-12-23T10:59:27.814Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":5,"step":"review","status":"success","message":"Finished step review","timestamp":"2026-12-23T10:59:30.190Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":5,"step":"commit","status":"success","message":"Finished step commit","timestamp":"2026-12-23T10:59:30.220Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":5,"step":"cycle","status":"success","message":"unverified: The new test misses the bug","timestamp":"2026-12-23T10:59:30.246Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":6,"step":"cycle","status":"start","message":"Started cycle 6","timestamp":"2026-12-23T10:59:30.247Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":6,"step":"input","status":"success","message":"Finished step input","timestamp":"2026-12-23T10:59:30.271Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":6,"step":"read_sonar","status":"success","message":"Finished step read_sonar","timestamp":"2026-12-23T10:59:30.757Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":6,"step":"scout","status":"success","message":"Finished step scout","timestamp":"2026-12-23T10:59:43.800Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":6,"step":"choose","status":"success","message":"Scout chose src/report.ts. Reason: Highest cognitive complexity (18) among files tried 0 times, making it a likely spot for missed bugs.","timestamp":"2026-12-23T10:59:43.806Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":6,"step":"pick","status":"success","message":"Finished step pick","timestamp":"2026-12-23T11:01:54.286Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":6,"step":"plant","status":"success","message":"Finished step plant","timestamp":"2026-12-23T11:01:57.515Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":6,"step":"write_test","status":"success","message":"Finished step write_test","timestamp":"2026-12-23T11:03:32.916Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":6,"step":"verify","status":"success","message":"Finished step verify","timestamp":"2026-12-23T11:03:36.049Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":6,"step":"review","status":"success","message":"Finished step review","timestamp":"2026-12-23T11:03:46.115Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":6,"step":"commit","status":"success","message":"Finished step commit","timestamp":"2026-12-23T11:03:46.192Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":6,"step":"cycle","status":"success","message":"committed: Committed on cycle-2026-12-23T10-28-32-6. Inspector: The test comprehensively covers the latestShiftId function with multiple scenarios: non-existent directory, empty directory, multiple shift directories (verifying lexicographic sorting returns newest), single directory, ignoring non-directory entries, and various date formats. It uses proper temporary directory setup/cleanup and tests real behavior rather than implementation details. No duplication detected within the provided test file.","timestamp":"2026-12-23T11:03:46.200Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":7,"step":"cycle","status":"start","message":"Started cycle 7","timestamp":"2026-12-23T11:03:46.201Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":7,"step":"input","status":"success","message":"Finished step input","timestamp":"2026-12-23T11:03:46.219Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":7,"step":"read_sonar","status":"success","message":"Finished step read_sonar","timestamp":"2026-12-23T11:03:46.611Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":7,"step":"scout","status":"success","message":"Finished step scout","timestamp":"2026-12-23T11:03:58.534Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":7,"step":"choose","status":"success","message":"Scout chose src/worker.ts. Reason: It has the highest cognitive complexity (18) among files never tried (0 times), making it a prime candidate for hidden bugs that tests miss.","timestamp":"2026-12-23T11:03:58.538Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":7,"step":"pick","status":"success","message":"Finished step pick","timestamp":"2026-12-23T11:06:46.499Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":7,"step":"plant","status":"success","message":"Finished step plant","timestamp":"2026-12-23T11:06:49.698Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":7,"step":"write_test","status":"success","message":"Finished step write_test","timestamp":"2026-12-23T11:09:14.815Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":7,"step":"verify","status":"success","message":"Finished step verify","timestamp":"2026-12-23T11:09:17.884Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":7,"step":"review","status":"success","message":"Finished step review","timestamp":"2026-12-23T11:09:25.584Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":7,"step":"commit","status":"success","message":"Finished step commit","timestamp":"2026-12-23T11:09:25.619Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":7,"step":"cycle","status":"success","message":"unverified: The new test misses the bug","timestamp":"2026-12-23T11:09:25.641Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":8,"step":"cycle","status":"start","message":"Started cycle 8","timestamp":"2026-12-23T11:09:25.641Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":8,"step":"input","status":"success","message":"Finished step input","timestamp":"2026-12-23T11:09:25.659Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":8,"step":"read_sonar","status":"success","message":"Finished step read_sonar","timestamp":"2026-12-23T11:09:26.375Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":8,"step":"scout","status":"success","message":"Finished step scout","timestamp":"2026-12-23T11:09:38.064Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":8,"step":"choose","status":"success","message":"Scout chose src/config.ts. Reason: Cognitive complexity 16 with 0 tries","timestamp":"2026-12-23T11:09:38.070Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":8,"step":"pick","status":"success","message":"Finished step pick","timestamp":"2026-12-23T11:11:33.858Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":8,"step":"plant","status":"success","message":"Finished step plant","timestamp":"2026-12-23T11:11:37.080Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":8,"step":"write_test","status":"success","message":"Finished step write_test","timestamp":"2026-12-23T11:13:21.367Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":8,"step":"verify","status":"success","message":"Finished step verify","timestamp":"2026-12-23T11:13:24.497Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":8,"step":"review","status":"success","message":"Finished step review","timestamp":"2026-12-23T11:13:32.187Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":8,"step":"commit","status":"success","message":"Finished step commit","timestamp":"2026-12-23T11:13:32.260Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":8,"step":"cycle","status":"success","message":"committed: Committed on cycle-2026-12-23T10-28-32-8. Inspector: This test validates a meaningful boundary condition: how the config loader handles optional numeric environment variables when explicitly set to empty strings. It ensures current behavior (empty string treated as falsy → defaults used) is preserved and documents the expected fallback semantics. The test is not a duplicate, not trivial, and catches a real behavioral detail that could change if parsing logic is refactored.","timestamp":"2026-12-23T11:13:32.269Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":9,"step":"cycle","status":"start","message":"Started cycle 9","timestamp":"2026-12-23T11:13:32.269Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":9,"step":"input","status":"success","message":"Finished step input","timestamp":"2026-12-23T11:13:32.286Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":9,"step":"read_sonar","status":"success","message":"Finished step read_sonar","timestamp":"2026-12-23T11:13:33.058Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":9,"step":"scout","status":"success","message":"Finished step scout","timestamp":"2026-12-23T11:13:40.789Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":9,"step":"choose","status":"success","message":"Scout chose src/plug-test.ts. Reason: Highest cognitive complexity (16) among files tried 0 times, indicating complex logic untested.","timestamp":"2026-12-23T11:13:40.793Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":9,"step":"pick","status":"success","message":"Finished step pick","timestamp":"2026-12-23T11:17:29.133Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":9,"step":"plant","status":"success","message":"Finished step plant","timestamp":"2026-12-23T11:17:32.328Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":9,"step":"write_test","status":"success","message":"Finished step write_test","timestamp":"2026-12-23T11:21:23.098Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":9,"step":"verify","status":"success","message":"Finished step verify","timestamp":"2026-12-23T11:21:26.220Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":9,"step":"review","status":"success","message":"Finished step review","timestamp":"2026-12-23T11:21:28.432Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":9,"step":"commit","status":"success","message":"Finished step commit","timestamp":"2026-12-23T11:21:28.465Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":9,"step":"cycle","status":"success","message":"unverified: The new test misses the bug","timestamp":"2026-12-23T11:21:28.490Z"}
+{"shiftId":"2026-12-23T10-28-32","cycleId":0,"step":"shift","status":"success","message":"Shift finished","timestamp":"2026-12-23T11:21:28.490Z"}

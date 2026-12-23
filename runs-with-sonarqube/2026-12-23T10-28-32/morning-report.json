@@ -1,0 +1,91 @@
+{
+  "shiftId": "2026-12-23T10-28-32",
+  "generatedAt": "2026-12-23T11:21:28.491Z",
+  "hours": 0.88,
+  "counts": {
+    "cycles": 9,
+    "caught": 0,
+    "invalid": 0,
+    "errors": 0,
+    "unverified": 5,
+    "rejected": 0,
+    "committed": 4,
+    "gapsFound": 9,
+    "resumes": 0
+  },
+  "bugs": [
+    {
+      "id": "bug-1798022067527-ojv9opk",
+      "file": "src/steps/plant.ts",
+      "reason": "Using a regex without escaping special characters in originalText causes incorrect matching when originalText contains regex metacharacters (e.g., '.', '*', '?', '(', ')', '[', ']', '{', '}', '|', '\\'). The 'g' flag also changes behavior to replace all occurrences, which may cause multiple unintended replacements if currentSource differs from the validated source.",
+      "status": "unverified",
+      "attempts": 1,
+      "cycleId": 1
+    },
+    {
+      "id": "bug-1798022534160-kge11l8",
+      "file": "src/cycle.ts",
+      "reason": "Using nullish coalescing (??) instead of logical OR (||) changes fallback behavior: if triedFor returns an empty string '', the default 'nothing yet' will not be used, leaving tried as '' which may break downstream logging or state recording that expects a non-empty string.",
+      "status": "unverified",
+      "attempts": 1,
+      "cycleId": 2
+    },
+    {
+      "id": "bug-1798022801949-wkkhjoh",
+      "file": "src/status.ts",
+      "reason": "Changed the boundary condition from `> 0` to `>= 0`, causing an out-of-bounds access (index -1) when the entries array is empty. This returns `undefined` for `lastActivity` instead of `null`, violating the type and potentially causing downstream issues. Tests may not cover the empty entries case.",
+      "status": "committed",
+      "attempts": 1,
+      "cycleId": 3
+    },
+    {
+      "id": "bug-1798023205072-gwmv9r7",
+      "file": "src/lock.ts",
+      "reason": "Changed the logical AND (&&) to OR (||) in the release() guard condition. This causes the method to attempt releasing a lock whenever the lock file exists, even if this instance doesn't believe it holds the lock (this.held === false). While the inner PID check prevents releasing another process's lock in most cases, it creates a window where a restarted process with the same PID could incorrectly release a lock it doesn't own, or cause unnecessary filesystem operations. Tests that only verify the happy path (held=true, lock exists) would miss this.",
+      "status": "committed",
+      "attempts": 1,
+      "cycleId": 4
+    },
+    {
+      "id": "bug-1798023570246-zh8bfy2",
+      "file": "src/state.ts",
+      "reason": "Off-by-one boundary in shift end time comparison: using >= instead of > causes the shift to be considered ended at the exact endTime moment, which may be unintended and could cause premature shift termination.",
+      "status": "unverified",
+      "attempts": 1,
+      "cycleId": 5
+    },
+    {
+      "id": "bug-1798023826200-4tgzhy5",
+      "file": "src/report.ts",
+      "reason": "Removing .reverse() causes latestShiftId to return the lexicographically first (oldest) shift directory instead of the last (newest). Tests using ISO timestamp shift IDs may not catch this if they only verify a shift ID is returned, not that it's the latest.",
+      "status": "committed",
+      "attempts": 1,
+      "cycleId": 6
+    },
+    {
+      "id": "bug-1798024165640-8tanry0",
+      "file": "src/worker.ts",
+      "reason": "Off-by-one boundary error in nextCycle: changing '>' to '>=' allows retrying cycle 0 (the shift-level pseudo-cycle) when it has no result, causing shift logging to be incorrectly treated as a regular cycle. Tests may miss this because they often start with cycle 1 or mock state to begin at 1.",
+      "status": "unverified",
+      "attempts": 1,
+      "cycleId": 7
+    },
+    {
+      "id": "bug-1798024412268-6pv7dt3",
+      "file": "src/config.ts",
+      "reason": "Changing the condition from a falsy check to a strict undefined check causes empty string environment variables to be parsed as 0 instead of falling back to the default, introducing a boundary handling mistake.",
+      "status": "committed",
+      "attempts": 1,
+      "cycleId": 8
+    },
+    {
+      "id": "bug-1798024888489-enu5g6w",
+      "file": "src/plug-test.ts",
+      "reason": "Changed exact line match (===) to substring match (includes) in commit counting. This can overcount when the needle appears multiple times in a single commit message or as a substring of a longer line, causing false positives that tests with simple commit messages might not catch.",
+      "status": "unverified",
+      "attempts": 1,
+      "cycleId": 9
+    }
+  ],
+  "resumes": []
+}

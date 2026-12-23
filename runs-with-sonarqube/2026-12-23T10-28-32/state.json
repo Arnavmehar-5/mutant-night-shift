@@ -1,0 +1,118 @@
+{
+  "shiftId": "2026-12-23T10-28-32",
+  "currentCycle": 9,
+  "bugs": [
+    {
+      "cycleId": 1,
+      "file": "src/steps/plant.ts",
+      "attempts": 1,
+      "status": "unverified",
+      "originalText": "          const buggedSource = currentSource.replace(bug.originalText, () => bug.replacementText);",
+      "replacementText": "          const buggedSource = currentSource.replace(new RegExp(bug.originalText, 'g'), () => bug.replacementText);",
+      "reason": "Using a regex without escaping special characters in originalText causes incorrect matching when originalText contains regex metacharacters (e.g., '.', '*', '?', '(', ')', '[', ']', '{', '}', '|', '\\'). The 'g' flag also changes behavior to replace all occurrences, which may cause multiple unintended replacements if currentSource differs from the validated source.",
+      "id": "bug-1798022067527-ojv9opk",
+      "createdAt": "2026-12-23T10:34:27.527Z",
+      "updatedAt": "2026-12-23T10:34:27.527Z"
+    },
+    {
+      "cycleId": 2,
+      "file": "src/cycle.ts",
+      "attempts": 1,
+      "status": "unverified",
+      "originalText": "  const tried = state.triedFor(file) || 'nothing yet';",
+      "replacementText": "  const tried = state.triedFor(file) ?? 'nothing yet';",
+      "reason": "Using nullish coalescing (??) instead of logical OR (||) changes fallback behavior: if triedFor returns an empty string '', the default 'nothing yet' will not be used, leaving tried as '' which may break downstream logging or state recording that expects a non-empty string.",
+      "id": "bug-1798022534160-kge11l8",
+      "createdAt": "2026-12-23T10:42:14.160Z",
+      "updatedAt": "2026-12-23T10:42:14.160Z"
+    },
+    {
+      "cycleId": 3,
+      "file": "src/status.ts",
+      "attempts": 1,
+      "status": "committed",
+      "originalText": "// Last activity from log entries\n  let lastActivity: string | null = null;\n  if (entries.length > 0) {\n    lastActivity = entries[entries.length - 1].timestamp;\n  }",
+      "replacementText": "// Last activity from log entries\n  let lastActivity: string | null = null;\n  if (entries.length >= 0) {\n    lastActivity = entries[entries.length - 1].timestamp;\n  }",
+      "reason": "Changed the boundary condition from `> 0` to `>= 0`, causing an out-of-bounds access (index -1) when the entries array is empty. This returns `undefined` for `lastActivity` instead of `null`, violating the type and potentially causing downstream issues. Tests may not cover the empty entries case.",
+      "id": "bug-1798022801949-wkkhjoh",
+      "createdAt": "2026-12-23T10:46:41.949Z",
+      "updatedAt": "2026-12-23T10:46:41.949Z"
+    },
+    {
+      "cycleId": 4,
+      "file": "src/lock.ts",
+      "attempts": 1,
+      "status": "committed",
+      "originalText": "  release(): void {\n    if (this.held && existsSync(this.lockPath)) {",
+      "replacementText": "  release(): void {\n    if (this.held || existsSync(this.lockPath)) {",
+      "reason": "Changed the logical AND (&&) to OR (||) in the release() guard condition. This causes the method to attempt releasing a lock whenever the lock file exists, even if this instance doesn't believe it holds the lock (this.held === false). While the inner PID check prevents releasing another process's lock in most cases, it creates a window where a restarted process with the same PID could incorrectly release a lock it doesn't own, or cause unnecessary filesystem operations. Tests that only verify the happy path (held=true, lock exists) would miss this.",
+      "id": "bug-1798023205072-gwmv9r7",
+      "createdAt": "2026-12-23T10:53:25.072Z",
+      "updatedAt": "2026-12-23T10:53:25.072Z"
+    },
+    {
+      "cycleId": 5,
+      "file": "src/state.ts",
+      "attempts": 1,
+      "status": "unverified",
+      "originalText": "  isShiftEnded(): boolean {\n    const state = this.load();\n    if (!state) return true;\n    if (state.finished) return true;\n    return new Date() > new Date(state.endTime);\n  }",
+      "replacementText": "  isShiftEnded(): boolean {\n    const state = this.load();\n    if (!state) return true;\n    if (state.finished) return true;\n    return new Date() >= new Date(state.endTime);\n  }",
+      "reason": "Off-by-one boundary in shift end time comparison: using >= instead of > causes the shift to be considered ended at the exact endTime moment, which may be unintended and could cause premature shift termination.",
+      "id": "bug-1798023570246-zh8bfy2",
+      "createdAt": "2026-12-23T10:59:30.246Z",
+      "updatedAt": "2026-12-23T10:59:30.246Z"
+    },
+    {
+      "cycleId": 6,
+      "file": "src/report.ts",
+      "attempts": 1,
+      "status": "committed",
+      "originalText": "  const entries = readdirSync(runsDir, { withFileTypes: true })\n    .filter(d => d.isDirectory())\n    .map(d => d.name)\n    .sort()\n    .reverse();",
+      "replacementText": "  const entries = readdirSync(runsDir, { withFileTypes: true })\n    .filter(d => d.isDirectory())\n    .map(d => d.name)\n    .sort();",
+      "reason": "Removing .reverse() causes latestShiftId to return the lexicographically first (oldest) shift directory instead of the last (newest). Tests using ISO timestamp shift IDs may not catch this if they only verify a shift ID is returned, not that it's the latest.",
+      "id": "bug-1798023826200-4tgzhy5",
+      "createdAt": "2026-12-23T11:03:46.200Z",
+      "updatedAt": "2026-12-23T11:03:46.200Z"
+    },
+    {
+      "cycleId": 7,
+      "file": "src/worker.ts",
+      "attempts": 1,
+      "status": "unverified",
+      "originalText": "  if (current > 0 && !state.hasResult(current)) {\n    return current;\n  }",
+      "replacementText": "  if (current >= 0 && !state.hasResult(current)) {\n    return current;\n  }",
+      "reason": "Off-by-one boundary error in nextCycle: changing '>' to '>=' allows retrying cycle 0 (the shift-level pseudo-cycle) when it has no result, causing shift logging to be incorrectly treated as a regular cycle. Tests may miss this because they often start with cycle 1 or mock state to begin at 1.",
+      "id": "bug-1798024165640-8tanry0",
+      "createdAt": "2026-12-23T11:09:25.640Z",
+      "updatedAt": "2026-12-23T11:09:25.640Z"
+    },
+    {
+      "cycleId": 8,
+      "file": "src/config.ts",
+      "attempts": 1,
+      "status": "committed",
+      "originalText": "  const value = getEnv(key);\n  if (!value) return defaultValue;\n  const parsed = Number(value);",
+      "replacementText": "  const value = getEnv(key);\n  if (value === undefined) return defaultValue;\n  const parsed = Number(value);",
+      "reason": "Changing the condition from a falsy check to a strict undefined check causes empty string environment variables to be parsed as 0 instead of falling back to the default, introducing a boundary handling mistake.",
+      "id": "bug-1798024412268-6pv7dt3",
+      "createdAt": "2026-12-23T11:13:32.268Z",
+      "updatedAt": "2026-12-23T11:13:32.268Z"
+    },
+    {
+      "cycleId": 9,
+      "file": "src/plug-test.ts",
+      "attempts": 1,
+      "status": "unverified",
+      "originalText": "function countCommits(targetRepo: string, shiftId: string, cycleId: number): number {\n  const output = runGit(['log', '--all', '--format=%B'], targetRepo).stdout;\n  const needle = 'Mutant-Cycle: ' + shiftId + '/' + cycleId;\n  return output.split('\\n').filter(line => line === needle).length;\n}",
+      "replacementText": "function countCommits(targetRepo: string, shiftId: string, cycleId: number): number {\n  const output = runGit(['log', '--all', '--format=%B'], targetRepo).stdout;\n  const needle = 'Mutant-Cycle: ' + shiftId + '/' + cycleId;\n  return output.split('\\n').filter(line => line.includes(needle)).length;\n}",
+      "reason": "Changed exact line match (===) to substring match (includes) in commit counting. This can overcount when the needle appears multiple times in a single commit message or as a substring of a longer line, causing false positives that tests with simple commit messages might not catch.",
+      "id": "bug-1798024888489-enu5g6w",
+      "createdAt": "2026-12-23T11:21:28.489Z",
+      "updatedAt": "2026-12-23T11:21:28.489Z"
+    }
+  ],
+  "endTime": "2026-12-23T11:13:32.490Z",
+  "createdAt": "2026-12-23T10:28:32.490Z",
+  "updatedAt": "2026-12-23T11:21:28.490Z",
+  "finished": true
+}

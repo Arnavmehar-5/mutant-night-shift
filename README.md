@@ -66,6 +66,16 @@ A crew that works overnight to find weak tests. It plants one small bug in a cop
 
 To be filled in after the run, from the real log.
 
+## Short run with SonarQube
+
+The Scout was added after the 6-hour run had started, so that run did not use it. A separate run of 53 minutes on 23 December 2026 did, with this repository as the target. Its log is in `runs-with-sonarqube/`.
+
+- 9 bugs planted, each in a file the Scout chose from SonarQube's results. The existing tests missed all 9.
+- 4 new tests were proven, approved and committed on local branches.
+- 5 tests did not catch their bug, so the crew threw them away.
+
+An earlier attempt was stopped after its first 3 cycles ended with errors: the crew's own settings leaked into the target's tests. The test command now removes them.
+
 ## How it was built
 
 Tirion was the main builder and wrote the program in `src`. Claude (Claude Code) was also used: it planned the work, wrote the briefs and reviews in this repository, wrote the end-to-end test `test/e2e.test.ts`, reviewed the code and made small corrections. Model used by Tirion and by the agents: NVIDIA Nemotron 3 Ultra on NVIDIA's free endpoint.
