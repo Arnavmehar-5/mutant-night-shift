@@ -57,17 +57,21 @@ function isValidSize(filePath: string, repoPath: string): boolean {
   return content.length >= 20 && content.length <= 12000;
 }
 
-export function pickSourceFile(repoPath: string, cycleId: number, sourceDir = ''): string | null {
+export function listSourceFiles(repoPath: string, sourceDir = ''): string[] {
   const result = runGit(['ls-files'], repoPath);
-  if (!result.success) return null;
+  if (!result.success) return [];
 
   const allFiles = result.stdout.trim().split('\n').filter(f => f.length > 0);
 
-  const filteredFiles = allFiles
+  return allFiles
     .filter(isSourceFile)
     .filter(f => matchesSourceDir(f, sourceDir))
     .filter(f => isValidSize(f, repoPath))
     .sort((a, b) => a.localeCompare(b));
+}
+
+export function pickSourceFile(repoPath: string, cycleId: number, sourceDir = ''): string | null {
+  const filteredFiles = listSourceFiles(repoPath, sourceDir);
 
   if (filteredFiles.length === 0) return null;
 

@@ -15,6 +15,8 @@ export interface Config {
   runsDir: string;
   maxCycles: number;
   sourceDir: string;
+  sonarProject: string;
+  sonarUrl: string;
 }
 
 function getEnv(key: string): string | undefined {
@@ -46,7 +48,9 @@ function getRequiredEnv(key: string): string {
 }
 
 function getOptionalEnv(key: string, defaultValue: string): string {
-  return getEnv(key) ?? defaultValue;
+  const value = getEnv(key);
+  if (value === '') return defaultValue;
+  return value ?? defaultValue;
 }
 
 function getOptionalNumber(key: string, defaultValue: number): number {
@@ -91,7 +95,9 @@ export function loadConfig(): Config {
     worktreeBaseDir: getAbsolutePath(getOptionalEnv('WORKTREE_BASE_DIR', defaultWorktreeBaseDir)),
     runsDir: getRunsDir(),
     maxCycles: getOptionalNumber('MAX_CYCLES', 0),
-    sourceDir: getOptionalEnv('SOURCE_DIR', '')
+    sourceDir: getOptionalEnv('SOURCE_DIR', ''),
+    sonarProject: getOptionalEnv('SONAR_PROJECT', ''),
+    sonarUrl: getOptionalEnv('SONAR_URL', 'https://sonarcloud.io')
   };
 }
 

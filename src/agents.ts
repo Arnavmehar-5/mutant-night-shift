@@ -1,7 +1,7 @@
 import { ChatCompletionsCompatibleProvider, ProviderRegistry, AgentSpec } from '@future-agi/omega-core';
 import { Config } from './config.js';
 
-export function createAgents(config: Config): { saboteur: AgentSpec; inspector: AgentSpec; providers: ProviderRegistry } {
+export function createAgents(config: Config): { saboteur: AgentSpec; inspector: AgentSpec; scout: AgentSpec; providers: ProviderRegistry } {
   const provider = new ChatCompletionsCompatibleProvider({
     id: config.modelName,
     baseUrl: config.modelBaseUrl,
@@ -28,5 +28,13 @@ export function createAgents(config: Config): { saboteur: AgentSpec; inspector: 
     instructions: `You are the Inspector agent. Your task is to review a proposed test and decide whether to approve it. Approve only a test that checks real behaviour and is not a copy of an existing test. Reject trivial, duplicate, or brittle tests. Answer ONLY as JSON with fields: approve (boolean), reason (string).`
   };
 
-  return { saboteur, inspector, providers };
+  const scout: AgentSpec = {
+    id: 'scout',
+    name: 'Scout',
+    model: config.modelName,
+    tools: [],
+    instructions: `You are the Scout agent. You read the SonarQube results of a project and choose the ONE source file where a small bug is most likely to hide and the tests are most likely to miss it. Prefer files with open SonarQube issues and high cognitive complexity. Prefer files that were tried fewer times; do not choose the most tried file while a complex file is untried. The file must be copied exactly from the list. Answer ONLY as raw JSON without code fences with fields: file, reason. The reason is one short sentence that names the SonarQube numbers you used.`
+  };
+
+  return { saboteur, inspector, scout, providers };
 }

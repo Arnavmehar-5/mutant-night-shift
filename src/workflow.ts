@@ -15,6 +15,8 @@ import { registerPlantTool } from './steps/plant.js';
 import { registerWriteTestTool } from './steps/write-test.js';
 import { registerVerifyTool } from './steps/verify.js';
 import { registerCommitTool } from './steps/commit.js';
+import { registerReadSonarTool } from './steps/read-sonar.js';
+import { registerChooseTool } from './steps/choose.js';
 import { createAgents } from './agents.js';
 
 export interface CycleInput {
@@ -29,42 +31,81 @@ export interface CycleInput {
   file: string;
   source: string;
   tried: string;
+  sonarProject: string;
+  sonarUrl: string;
+  candidates: string[];
+  tryCounts: Record<string, number>;
+  triedByFile: Record<string, string>;
 }
 
 export function createWorkflow(
   config: Config,
   onCheckpoint: (checkpoint: AgentWorkflowCheckpoint) => void | Promise<void>
 ): { runner: AgentWorkflowRunner; workflow: AgentWorkflow } {
-  const { saboteur, inspector, providers } = createAgents(config);
+  const { saboteur, inspector, scout, providers } = createAgents(config);
   
   const tools = new ToolRegistry();
   registerPlantTool(tools);
   registerWriteTestTool(tools);
   registerVerifyTool(tools);
   registerCommitTool(tools);
+  registerReadSonarTool(tools);
+  registerChooseTool(tools);
   
   const runtime = new OmegaRuntime({ tools, providers });
   
   const runner = new AgentWorkflowRunner({
     runtime,
-    agents: [saboteur, inspector],
+    agents: [saboteur, inspector, scout],
     durability: 'sync',
     onCheckpoint
   });
+  
+  const from = config.sonarProject ? 'nodes.choose.content' : 'input';
+  
+  const buildInitialSteps = () => {
+    if (!config.sonarProject) {
+      return [inputStep()];
+    }
+    return [
+      inputStep(),
+      toolStep('read_sonar', 'read_sonar', { 
+        arguments: { 
+          sonarProject: '{{input.sonarProject}}',
+          sonarUrl: '{{input.sonarUrl}}',
+          candidates: '{{input.candidates}}',
+          tryCounts: '{{input.tryCounts}}'
+        } 
+      }),
+      agentStep('scout', scout, { 
+        input: 'SonarQube results:\n{{nodes.read_sonar.content.table}}' 
+      }),
+      toolStep('choose', 'choose', { 
+        arguments: { 
+          sonarOk: '{{nodes.read_sonar.content.ok}}',
+          answer: '{{nodes.scout.content}}',
+          candidates: '{{input.candidates}}',
+          fallbackFile: '{{input.file}}',
+          targetRepo: '{{input.targetRepo}}',
+          triedByFile: '{{input.triedByFile}}'
+        } 
+      })
+    ];
+  };
   
   const { workflow } = defineWorkflow({
     id: 'cycle',
     name: 'Mutant Night Shift cycle',
     steps: [
-      inputStep(),
+      ...buildInitialSteps(),
       agentStep('pick', saboteur, { 
-        input: 'File: {{input.file}}\n\nSource:\n{{input.source}}\n\nAlready tried, do not repeat:\n{{input.tried}}' 
+        input: `File: {{${from}.file}}\n\nSource:\n{{${from}.source}}\n\nAlready tried, do not repeat:\n{{${from}.tried}}` 
       }),
       toolStep('plant', 'plant', { 
         arguments: { 
           proposal: '{{nodes.pick.content}}',
-          file: '{{input.file}}',
-          source: '{{input.source}}',
+          file: `{{${from}.file}}`,
+          source: `{{${from}.source}}`,
           worktreePath: '{{input.worktreePath}}',
           branchName: '{{input.branchName}}',
           targetRepo: '{{input.targetRepo}}',
