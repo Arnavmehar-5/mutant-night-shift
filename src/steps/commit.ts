@@ -26,7 +26,7 @@ function parseReview(text: string): { approved: boolean; reason: string } {
   try {
     const parsed = JSON.parse(jsonText);
     if (parsed.approve === true) {
-      return { approved: true, reason: '' };
+      return { approved: true, reason: String(parsed.reason ?? 'No reason given') };
     }
     return { approved: false, reason: String(parsed.reason ?? 'No reason given') };
   } catch {
@@ -90,7 +90,7 @@ async function runCommit(input: CommitInput): Promise<StepResult> {
     }
 
     removeWorktree(input.targetRepo, input.worktreePath);
-    return result('committed', 'Committed on ' + input.branchName, { bug: input.bug, testFiles: input.testFiles });
+    return result('committed', 'Committed on ' + input.branchName + '. Inspector: ' + reason, { bug: input.bug, testFiles: input.testFiles });
   } catch (error) {
     return result('error', String(error), { bug: input.bug });
   }

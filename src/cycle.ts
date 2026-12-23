@@ -2,7 +2,7 @@ import { Config, redactSecrets } from './config.js';
 import { ShiftLogger } from './log.js';
 import { StateManager } from './state.js';
 import { createWorkflow, CycleInput } from './workflow.js';
-import { removeWorktree } from './git.js';
+import { removeWorktree, runGit } from './git.js';
 import { pickSourceFile } from './pick-source.js';
 import { readFileSync, writeFileSync, renameSync, rmSync, existsSync } from 'fs';
 import { join } from 'path';
@@ -145,6 +145,9 @@ function finish(deps: CycleDeps, cycleId: number, file: string, r: StepResult): 
   const worktreePath = join(config.worktreeBaseDir, shiftId, `cycle-${cycleId}`);
 
   removeWorktree(config.targetRepo, worktreePath);
+  if (r.outcome !== 'committed') {
+    runGit(['branch', '-D', `cycle-${shiftId}-${cycleId}`], config.targetRepo);
+  }
   state.recordResult(cycleId, file, r);
   rmSync(ckptPath, { force: true });
 
