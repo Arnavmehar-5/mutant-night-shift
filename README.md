@@ -129,13 +129,26 @@ npm run plug-test
 - `runs/SHIFT/morning-report.txt` — summary for the morning.
 - `runs/supervisor.log` — supervisor events.
 
-## Results of the overnight run
+## Results of the 6.5-hour run
 
-To be filled in after the run, from the real log.
+The run went from 11:58 AM to 6:28 PM IST on 23 December 2026, on a copy of [validator.js](https://github.com/validatorjs/validator.js). It ran in the daytime, and nobody stepped in while it ran. These numbers come from its log.
+
+| Result | Cycles |
+| --- | --- |
+| Existing tests caught the bug | 26 |
+| New test proven, approved and committed to a local branch | 11 |
+| New test failed its proof, or was not written in time, so nothing was committed | 3 |
+| The Saboteur's bug could not be used | 2 |
+| The AI model's call failed; the crew recorded it and went on | 3 |
+| **Total** | **45** |
+
+- The existing tests missed 14 of the 40 usable bugs. The crew wrote a proven test for 11 of those 14.
+- The worker did not crash or restart during this run.
+- Logs: [shift.log](runs/2026-12-23T06-28-24/shift.log), [morning-report.txt](runs/2026-12-23T06-28-24/morning-report.txt) and [supervisor.log](runs/supervisor.log).
 
 ## Short run with SonarQube
 
-The Scout was added after the 6-hour run had started, so that run did not use it. A separate run of 53 minutes on 23 December 2026 did, with this repository as the target. Its log is in `runs-with-sonarqube/`.
+The Scout was added after the 6.5-hour run had started, so that run did not use it. A separate run of 53 minutes on 23 December 2026 did, with this repository as the target. Its log is in `runs-with-sonarqube/`.
 
 - 9 bugs planted, each in a file the Scout chose from SonarQube's results. The existing tests missed all 9.
 - 4 new tests were proven, approved and committed on local branches.

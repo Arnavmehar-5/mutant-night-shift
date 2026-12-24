@@ -1,0 +1,379 @@
+{
+  "shiftId": "2026-12-23T06-28-24",
+  "generatedAt": "2026-12-23T12:58:24.560Z",
+  "hours": 6.5,
+  "counts": {
+    "cycles": 45,
+    "caught": 26,
+    "invalid": 2,
+    "errors": 3,
+    "unverified": 3,
+    "rejected": 0,
+    "committed": 11,
+    "gapsFound": 14,
+    "resumes": 0
+  },
+  "bugs": [
+    {
+      "id": "bug-1798007361565-3oo4ntd",
+      "file": "src/lib/alpha.js",
+      "reason": "Changed quantifier from + to * allowing empty string, which may be missed by tests that only validate non-empty strings.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 1
+    },
+    {
+      "id": "bug-1798007698905-rhx9a52",
+      "file": "src/lib/blacklist.js",
+      "reason": "Removing the global flag 'g' causes only the first sequence of blacklisted characters to be removed, which is a subtle bug that tests might miss if they only test single occurrences.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 2
+    },
+    {
+      "id": "bug-1798008054147-bee7e4a",
+      "file": "src/lib/contains.js",
+      "reason": "Changed the comparison from `>` to `>=` in both branches, causing an off-by-one error: the function now returns true even when the element occurs fewer than minOccurrences times (e.g., minOccurrences=1 returns true for zero occurrences). Tests that only check positive cases may miss this boundary mistake.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 3
+    },
+    {
+      "id": "bug-1798008644758-616n0bc",
+      "file": "src/lib/equals.js",
+      "reason": "Changed strict equality to loose equality, which may cause unexpected type coercion when comparison is not a string (e.g., equals('5', 5) would incorrectly return true).",
+      "status": "committed",
+      "attempts": 1,
+      "cycleId": 4
+    },
+    {
+      "id": "bug-1798009082683-j966m9y",
+      "file": "src/lib/escape.js",
+      "reason": "Swapping the order of escaping & and \" causes double-escaping of & in &quot; when \" is replaced first, which might be missed by tests that only check individual characters.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 5
+    },
+    {
+      "id": "bug-1798009683923-cx7v7v1",
+      "file": "src/lib/isAbaRouting.js",
+      "reason": "Removes the exclusion for prefix '20' in the regex, allowing reserved routing numbers starting with 20 to pass the initial pattern check. This mistake might be missed if existing tests do not include a valid checksum for a 20-prefixed number.",
+      "status": "committed",
+      "attempts": 1,
+      "cycleId": 6
+    },
+    {
+      "id": "bug-1798010062655-0gaks2n",
+      "file": "src/lib/isAfter.js",
+      "reason": "Changed strict greater-than to greater-than-or-equal, causing isAfter to return true for equal dates, which is incorrect for a strict 'after' check.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 7
+    },
+    {
+      "id": "bug-1798010497871-6azoafj",
+      "file": "src/lib/isAlpha.js",
+      "reason": "Remove global flag from ignore string regex, causing only first occurrence of ignored characters to be removed, which is inconsistent with RegExp ignore behavior and likely not intended.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 8
+    },
+    {
+      "id": "bug-1798010928196-77xkdfe",
+      "file": "src/lib/isAlphanumeric.js",
+      "reason": "The default locale uses an underscore instead of a hyphen, which is not a valid key in the alphanumeric object, causing an error when the function is called without an explicit locale. Tests might miss this if they always provide a locale.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 9
+    },
+    {
+      "id": "bug-1798011480497-6azsfzc",
+      "file": "src/lib/isAscii.js",
+      "reason": "Changed regex quantifier from '+' to '*' allowing empty string to pass as ASCII, which may be incorrect per specification.",
+      "status": "committed",
+      "attempts": 1,
+      "cycleId": 10
+    },
+    {
+      "id": "bug-1798011845003-qwzk4ew",
+      "file": "src/lib/isBIC.js",
+      "reason": "Changing the branch code quantifier from exactly 3 to 1-3 characters allows invalid BIC lengths (9 or 10 characters) to pass, which is a boundary error that tests might miss if they only check 8 and 11 character BICs.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 11
+    },
+    {
+      "id": "bug-1798012468600-yxp4aon",
+      "file": "src/lib/isBase32.js",
+      "reason": "Allow lowercase letters in standard base32 validation, which deviates from RFC 4648 (uppercase only) but may not be covered by existing tests.",
+      "status": "committed",
+      "attempts": 1,
+      "cycleId": 12
+    },
+    {
+      "id": "bug-1798013020513-knrvk9w",
+      "file": "src/lib/isBase58.js",
+      "reason": "Added '0' to the allowed characters, which is not part of the base58 alphabet. This mistake allows invalid base58 strings containing zero to pass validation.",
+      "status": "committed",
+      "attempts": 1,
+      "cycleId": 13
+    },
+    {
+      "id": "bug-1798013493519-9saesd3",
+      "file": "src/lib/isBase64.js",
+      "reason": "The default for padding should be the negation of urlSafe (padding required for standard base64, optional for URL-safe). Removing the negation inverts the default, causing standard base64 to default to no padding and URL-safe to default to padding, which is incorrect.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 14
+    },
+    {
+      "id": "bug-1798013913665-6zs4m6m",
+      "file": "src/lib/isBefore.js",
+      "reason": "Workflow failed: {\"nodeId\":\"pick\",\"kind\":\"agent\",\"status\":\"failed\",\"superstep\":1,\"startedAt\":\"2026-12-23T08:16:33.570Z\",\"endedAt\":\"2026-12-23T08:18:33.630Z\",\"input\":\"File: src/lib/isBefore.js\\n\\nSource:\\nimport toDate from './toDate';\\n\\nexport default function isBefore(date, options) {\\n  // For backwards compatibility:\\n  // isBefore(str [, date]), i.e. `options` could be used as argument for the legacy `date`\\n  const comparisonDate = (typeof options === 'object' ? options.comparisonDate : options) || Date().",
+      "status": "error",
+      "attempts": 1,
+      "cycleId": 15
+    },
+    {
+      "id": "bug-1798014286761-u3ozlct",
+      "file": "src/lib/isBoolean.js",
+      "reason": "Mistakenly made strict mode case-insensitive, which could allow unexpected values like 'TRUE' to pass as boolean in strict mode.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 16
+    },
+    {
+      "id": "bug-1798014709395-i8ysl48",
+      "file": "src/lib/isBtcAddress.js",
+      "reason": "Introduce a mistake by allowing the digit '0' in base58 addresses, which is not valid in base58 encoding (base58 excludes 0, O, I, l). This might not be caught by tests that only check valid addresses and a few invalid ones without zero.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 17
+    },
+    {
+      "id": "bug-1798015384170-4x1r36v",
+      "file": "src/lib/isByteLength.js",
+      "reason": "Changed `code <= 0xDBFF` to `code < 0xDBFF`, causing the high surrogate 0xDBFF to not be recognized as part of a surrogate pair. This leads to incorrect UTF-8 byte length calculation (3 bytes instead of 4) for strings containing the valid high surrogate 0xDBFF followed by a low surrogate, a boundary case tests may miss.",
+      "status": "committed",
+      "attempts": 1,
+      "cycleId": 18
+    },
+    {
+      "id": "bug-1798016067767-a6cnaft",
+      "file": "src/lib/isCreditCard.js",
+      "reason": "Reduces the maximum allowed length for Discover cards from 19 to 18 digits by changing the trailing digit quantifier from {12,15} to {12,14}. This off-by-one boundary error might be missed if tests only cover typical 16-digit Discover cards and not the upper bound of 19 digits.",
+      "status": "committed",
+      "attempts": 1,
+      "cycleId": 19
+    },
+    {
+      "id": "bug-1798016866546-eyx8rdd",
+      "file": "src/lib/isCurrency.js",
+      "reason": "Adding 0 to digits_after_decimal allows zero decimal digits, which makes the decimal separator match with no following digits (e.g., '123.' becomes valid). This is a subtle boundary mistake because the default options are used in many tests, but tests may not check for trailing decimal separator without digits, especially when require_decimal is false.",
+      "status": "committed",
+      "attempts": 1,
+      "cycleId": 20
+    },
+    {
+      "id": "bug-1798017264141-s41lba0",
+      "file": "src/lib/isDataURI.js",
+      "reason": "Removes the empty media type check, causing valid data URIs with no media type (e.g., 'data:,foo') to be incorrectly rejected.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 21
+    },
+    {
+      "id": "bug-1798017828247-22ozpkj",
+      "file": "src/lib/isDate.js",
+      "reason": "Original text not unique",
+      "status": "invalid",
+      "attempts": 1,
+      "cycleId": 22
+    },
+    {
+      "id": "bug-1798018332799-61jwdpt",
+      "file": "src/lib/isDecimal.js",
+      "reason": "The default decimal_digits should be '1,' (one or more) but is mistakenly set to '1' (exactly one), causing numbers with more than one decimal digit to be incorrectly rejected.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 23
+    },
+    {
+      "id": "bug-1798019047113-ozjw0nm",
+      "file": "src/lib/isDivisibleBy.js",
+      "reason": "Changing parseInt to parseFloat introduces floating-point precision bugs for non-integer divisors (e.g., 0.3 % 0.1 !== 0) while integer divisors still work, so existing tests using only integers may not catch the issue.",
+      "status": "committed",
+      "attempts": 1,
+      "cycleId": 24
+    },
+    {
+      "id": "bug-1798019559908-4oxb2gb",
+      "file": "src/lib/isEAN.js",
+      "reason": "Removing the ternary operator causes the function to return 10 instead of 0 when the checksum modulo 10 is 0, leading to false negatives for valid EANs with check digit 0. Tests may miss this if they don't include a case where the check digit is 0.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 25
+    },
+    {
+      "id": "bug-1798020324559-atp607y",
+      "file": "src/lib/isEmail.js",
+      "reason": "Introduces an off-by-one error at the maximum email length boundary. The RFC allows 254 characters, but changing '>' to '>=' incorrectly rejects valid emails of exactly 254 characters. Tests may miss this if they don't test the exact boundary value.",
+      "status": "unverified",
+      "attempts": 1,
+      "cycleId": 26
+    },
+    {
+      "id": "bug-1798020658740-7vfm697",
+      "file": "src/lib/isEmpty.js",
+      "reason": "Swapped the ternary branches so that when ignore_whitespace is true, the original length (including whitespace) is used, and when false, the trimmed length is used. This inverts the intended behavior and may be missed if tests don't cover whitespace strings with both option values.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 27
+    },
+    {
+      "id": "bug-1798021039280-i4wydqw",
+      "file": "src/lib/isEthereumAddress.js",
+      "reason": "Removing the case-insensitive flag causes the validator to reject valid Ethereum addresses that contain uppercase hexadecimal characters, a boundary case that tests may overlook if they only use lowercase addresses.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 28
+    },
+    {
+      "id": "bug-1798021400512-yu25quc",
+      "file": "src/lib/isFQDN.js",
+      "reason": "Inverted the underscore allowance check: now rejects underscores when allow_underscores is true, which is a common negation mistake.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 29
+    },
+    {
+      "id": "bug-1798021829654-yezeyl8",
+      "file": "src/lib/isFloat.js",
+      "reason": "Change min boundary from inclusive to exclusive, which may be missed by tests that don't check exact min value.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 30
+    },
+    {
+      "id": "bug-1798022382168-vs8lcb8",
+      "file": "src/lib/isFullWidth.js",
+      "reason": "Off-by-one error in half-width katakana range: excludes U+FF9F which is a valid half-width character, causing it to be misclassified as full-width.",
+      "status": "committed",
+      "attempts": 1,
+      "cycleId": 31
+    },
+    {
+      "id": "bug-1798022885806-1a81sh6",
+      "file": "src/lib/isHSL.js",
+      "reason": "Remove optional percent sign for alpha value in comma-separated HSL syntax, making percentage alpha invalid (e.g., hsla(0, 100%, 50%, 50%) would fail). This mistake might be missed if tests only cover numeric alpha values in comma syntax.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 32
+    },
+    {
+      "id": "bug-1798023384129-nvjl9t2",
+      "file": "src/lib/isHalfWidth.js",
+      "reason": "Removed the half-width katakana voiced sound marks range \\uFFA0-\\uFFDC, causing some legitimate half-width characters to be incorrectly rejected.",
+      "status": "committed",
+      "attempts": 1,
+      "cycleId": 33
+    },
+    {
+      "id": "bug-1798023742808-gesvcvv",
+      "file": "src/lib/isHash.js",
+      "reason": "Missing end anchor ($) in regex allows trailing characters after a valid hash, causing false positives for strings with valid prefix but extra suffix.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 34
+    },
+    {
+      "id": "bug-1798024101505-ozcyaz1",
+      "file": "src/lib/isHexColor.js",
+      "reason": "Makes the hashtag optional in the regex used when require_hashtag is true, causing the option to have no effect. Tests may not cover the require_hashtag:true path.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 35
+    },
+    {
+      "id": "bug-1798024443658-3cd3pck",
+      "file": "src/lib/isHexadecimal.js",
+      "reason": "Changing the quantifier from '+' to '*' allows zero hexadecimal digits after the optional prefix, making strings like '0x', '0h', and even the empty string incorrectly validate as hexadecimal. This boundary mistake may be missed by tests that only check valid hex strings with digits and invalid strings with non-hex characters, but not the empty-string or prefix-only cases.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 36
+    },
+    {
+      "id": "bug-1798024981325-uccfcl8",
+      "file": "src/lib/isIBAN.js",
+      "reason": "The regex change from /\\d{1,7}/g to /\\d{7}/g causes the mod-97 checksum calculation to ignore any final digit group shorter than 7 digits. This makes validation pass for some invalid IBANs and fail for valid ones where the digit-string length isn't a multiple of 7. This boundary error may be missed by tests that only exercise IBANs with digit-string lengths divisible by 7.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 37
+    },
+    {
+      "id": "bug-1798025347373-01bjk7r",
+      "file": "src/lib/isIMEI.js",
+      "reason": "Removing the outer modulo 10 in the check digit calculation causes valid IMEIs with a check digit of 0 to be incorrectly rejected, a boundary case that tests may not cover.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 38
+    },
+    {
+      "id": "bug-1798025672235-rn3v6we",
+      "file": "src/lib/isIP.js",
+      "reason": "Invalid proposal",
+      "status": "invalid",
+      "attempts": 1,
+      "cycleId": 39
+    },
+    {
+      "id": "bug-1798026076068-d2g6zli",
+      "file": "src/lib/isIPRange.js",
+      "reason": "Introduce off-by-one error on maximum subnet boundary, making /32 and /128 invalid.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 40
+    },
+    {
+      "id": "bug-1798027055692-0u393up",
+      "file": "src/lib/isISBN.js",
+      "reason": "The regex for ISBN-10 incorrectly allows lowercase 'x' as a check digit, while the ISBN standard requires uppercase 'X'. This mistake might be missed if tests only use valid uppercase ISBNs.",
+      "status": "unverified",
+      "attempts": 1,
+      "cycleId": 41
+    },
+    {
+      "id": "bug-1798027954889-npmmd0i",
+      "file": "src/lib/isISIN.js",
+      "reason": "Boundary error: using > instead of >= for the Luhn digit doubling condition causes digit 5 to be incorrectly processed (adds 10 instead of 1). Tests may miss this if no test case has a doubled digit 5 from a letter's value.",
+      "status": "caught",
+      "attempts": 1,
+      "cycleId": 42
+    },
+    {
+      "id": "bug-1798028729597-lhpgzpz",
+      "file": "src/lib/isISO15924.js",
+      "reason": "Changed the function to return false for non-string inputs instead of throwing an error via assertString. This alters the error handling behavior and may cause silent failures where callers expect validation errors to be thrown.",
+      "status": "unverified",
+      "attempts": 1,
+      "cycleId": 43
+    },
+    {
+      "id": "bug-1798029629726-fyw1zgl",
+      "file": "src/lib/isISO31661Alpha2.js",
+      "reason": "Workflow failed: {\"nodeId\":\"pick\",\"kind\":\"agent\",\"status\":\"failed\",\"superstep\":1,\"startedAt\":\"2026-12-23T12:30:29.655Z\",\"endedAt\":\"2026-12-23T12:40:29.688Z\",\"input\":\"File: src/lib/isISO31661Alpha2.js\\n\\nSource:\\nimport assertString from './util/assertString';\\n\\n// from https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2\\nconst validISO31661Alpha2CountriesCodes = new Set([\\n  'AD', 'AE', 'AF', 'AG', 'AI', 'AL', 'AM', 'AO', 'AQ', 'AR', 'AS', 'AT', 'AU', 'AW', 'AX', 'AZ',\\n  'BA', 'BB', 'BD', 'BE', 'BF', 'BG', 'BH', ",
+      "status": "error",
+      "attempts": 1,
+      "cycleId": 44
+    },
+    {
+      "id": "bug-1798030529882-glm3h1p",
+      "file": "src/lib/isISO31661Alpha3.js",
+      "reason": "Workflow failed: {\"nodeId\":\"pick\",\"kind\":\"agent\",\"status\":\"failed\",\"superstep\":1,\"startedAt\":\"2026-12-23T12:45:29.814Z\",\"endedAt\":\"2026-12-23T12:55:29.838Z\",\"input\":\"File: src/lib/isISO31661Alpha3.js\\n\\nSource:\\nimport assertString from './util/assertString';\\n\\n// from https://en.wikipedia.org/wiki/ISO_3166-1_alpha-3\\nconst validISO31661Alpha3CountriesCodes = new Set([\\n  'AFG', 'ALA', 'ALB', 'DZA', 'ASM', 'AND', 'AGO', 'AIA', 'ATA', 'ATG', 'ARG', 'ARM', 'ABW', 'AUS', 'AUT', 'AZE',\\n  'BHS', 'BHR', 'BGD', 'BRB'",
+      "status": "error",
+      "attempts": 1,
+      "cycleId": 45
+    }
+  ],
+  "resumes": []
+}
